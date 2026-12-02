@@ -6,7 +6,7 @@ un audit ciblé effectué le **17 novembre 2026** sur les tickets 0017 à 0021,
 et 0028 le **18 novembre 2026**, et l'audit partiel du point 7 du ticket 0007
 effectué le **19 novembre 2026**. Le ticket 0041 a été ajouté le
 **20 novembre 2026** et le ticket 0042 le **27 novembre 2026**. Le ticket
-0043 a également été ajouté le **27 novembre 2026**. Les statuts
+0043 et 0044 ont également été ajoutés le **27 novembre 2026**. Les statuts
 décrivent le travail restant.
 
 ## Vue d'ensemble
@@ -28,7 +28,8 @@ dépend du ticket 0043 pour l’intégration dans la page réorganisée et n'ent
 pas dans ces totaux.
 Les tickets actifs [0041 — Administrer les permissions par rôle](0041-administrer-permissions-par-role.md),
 [0042 — Corriger le filtre des DAE en cours](0042-filtrer-correctement-les-dae-en-cours.md)
-et [0043 — Repenser l’IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md)
+et [0043 — Repenser l’IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md),
+ainsi que [0044 — Mettre en place des tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md),
 sont indépendants de ces totaux historiques et des workflows recensés.
 
 ## Travail restant sur le backlog racine
@@ -52,6 +53,7 @@ sont indépendants de ces totaux historiques et des workflows recensés.
 | [0041 — Administrer les permissions par rôle](0041-administrer-permissions-par-role.md) | Prêt | Vérifier le contrat existant, puis exposer et gérer les attributions par rôle en cinq étapes ordonnées, sans modifier le catalogue ni la matrice initiale. |
 | [0042 — Corriger le filtre des DAE en cours](0042-filtrer-correctement-les-dae-en-cours.md) | À planifier | Corriger le filtre « En cours » de la liste des DAE pour inclure tous les cycles actifs, y compris à 0 %, tout en conservant le bouton « À valider » et les périmètres d'accès. |
 | [0043 — Repenser l’IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md) | À planifier | Réorganiser `/workflow-settings` en onglets et enregistrer les paramètres simples en ligne. Le ticket 0040 dépend de cette refonte. |
+| [0044 — Tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md) | À planifier | Ajouter un exécuteur navigateur, un environnement isolé et un premier scénario d’administration ; définir l’exécution locale et la stratégie CI. |
 
 ## Séquence obligatoire GDAE V3
 

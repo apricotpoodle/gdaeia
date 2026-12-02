@@ -27,6 +27,7 @@ manifestes des sous-workflows sont leur source de vérité opérationnelle.
 - [0041 — Administrer les permissions par rôle](0041-administrer-permissions-par-role.md) — priorité haute ; gestion séquentielle des attributions du catalogue, sans changement de la matrice initiale.
 - [0042 — Corriger le filtre des DAE en cours](0042-filtrer-correctement-les-dae-en-cours.md) — priorité moyenne ; inclure tous les cycles actifs, y compris à 0 %, sans retourner les cycles terminés.
 - [0043 — Repenser l'IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md) — priorité haute ; organiser la page en onglets et enregistrer les réglages simples en ligne. Préalable au ticket 0040.
+- [0044 — Mettre en place des tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md) — priorité moyenne ; créer un environnement navigateur isolé et couvrir un premier parcours d’administration.
 
 ## Tickets terminés
 
