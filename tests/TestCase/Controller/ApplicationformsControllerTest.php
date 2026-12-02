@@ -8,6 +8,8 @@ use App\Model\Entity\User;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use Mpdf\Mpdf;
+use setasign\Fpdi\PdfParser\StreamReader;
 
 /** Vérifie la route Web et le contenu minimal de l'export PDF des DAE. */
 class ApplicationformsControllerTest extends TestCase
@@ -183,6 +185,150 @@ class ApplicationformsControllerTest extends TestCase
         $this->get('/applicationforms/viewpdf/1');
 
         $this->assertResponseCode(403);
+    }
+
+    public function testLesDeuxListesProposentLaCommandePdfGroupee(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+
+        $this->get('/');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('id="viewpdf-bulk-selected"');
+
+        $this->get('/applicationforms/archives');
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('id="viewpdf-bulk-selected"');
+    }
+
+    public function testLePdfGroupeAccepteUneDemandeEtRetourneUnPdfInline(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+
+        $this->get('/applicationforms/viewpdf-bulk?ids[]=1');
+
+        $this->assertResponseOk();
+        $this->assertHeaderContains('Content-Type', 'application/pdf');
+        $this->assertHeaderContains('Content-Disposition', 'inline;');
+        $this->assertStringStartsWith('%PDF', (string)$this->_response->getBody());
+    }
+
+    public function testLePdfGroupeFusionneLesDocumentsDansLOrdreDemande(): void
+    {
+        $this->duplicateApplicationform(2);
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+
+        $this->get('/applicationforms/viewpdf/1');
+        $firstPdf = (string)$this->_response->getBody();
+        $firstPageCount = $this->countPdfPages($firstPdf);
+
+        $this->get('/applicationforms/viewpdf/2');
+        $secondPdf = (string)$this->_response->getBody();
+        $secondPageCount = $this->countPdfPages($secondPdf);
+
+        $this->get('/applicationforms/viewpdf-bulk?ids[]=2&ids[]=1');
+
+        $this->assertResponseOk();
+        $this->assertSame(
+            $secondPageCount + $firstPageCount,
+            $this->countPdfPages((string)$this->_response->getBody()),
+        );
+    }
+
+    public function testLePdfGroupeRefuseLesParametresMalFormesAvec400(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+
+        foreach (['?ids=1', '?ids[]=abc', '?ids[]=0'] as $query) {
+            $this->get('/applicationforms/viewpdf-bulk' . $query);
+
+            $this->assertResponseCode(400);
+            $this->assertHeaderContains('Content-Type', 'text/html');
+            $this->assertResponseContains('La sélection de demandes est invalide.');
+            $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
+        }
+    }
+
+    public function testLePdfGroupeRefuseUneSelectionVideAvec422(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+
+        $this->get('/applicationforms/viewpdf-bulk');
+
+        $this->assertResponseCode(422);
+        $this->assertHeaderContains('Content-Type', 'text/html');
+        $this->assertResponseContains('Sélectionnez au moins une demande.');
+        $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
+    }
+
+    public function testLePdfGroupeRefuseLesDoublonsEtLesLotsDePlusDeCinquanteAvec422(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+        $tooManyIds = implode('&', array_fill(0, 51, 'ids[]=1'));
+
+        $invalidSelections = [
+            ['?ids[]=1&ids[]=1', 'La sélection contient plusieurs fois la même demande.'],
+            ['?' . $tooManyIds, 'La sélection ne peut pas contenir plus de 50 demandes.'],
+        ];
+        foreach ($invalidSelections as [$query, $message]) {
+            $this->get('/applicationforms/viewpdf-bulk' . $query);
+
+            $this->assertResponseCode(422);
+            $this->assertHeaderContains('Content-Type', 'text/html');
+            $this->assertResponseContains($message);
+            $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
+        }
+    }
+
+    public function testLePdfGroupeRefuseToutLeLotQuandUneDemandeEstAbsente(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
+
+        $this->get('/applicationforms/viewpdf-bulk?ids[]=1&ids[]=9999');
+
+        $this->assertResponseCode(404);
+        $this->assertHeaderContains('Content-Type', 'text/html');
+        $this->assertResponseContains('Une demande de la sélection est introuvable.');
+        $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
+    }
+
+    public function testLePdfGroupeRefuseToutLeLotQuandUneDemandeEstInterdite(): void
+    {
+        $this->duplicateApplicationform(2, ['user_id' => 2]);
+        $this->grantPermission(User::ROLE_DEMANDEUR, 'applicationforms', 'read', 'self');
+        $this->session(['Auth' => new User([
+            'id' => 2,
+            'issuperuser' => false,
+            'role_id' => User::ROLE_DEMANDEUR,
+        ])]);
+
+        $this->get('/applicationforms/viewpdf-bulk?ids[]=2&ids[]=1');
+
+        $this->assertResponseCode(403);
+        $this->assertHeaderContains('Content-Type', 'text/html');
+        $this->assertResponseContains('Vous ne pouvez pas exporter toutes les demandes sélectionnées.');
+        $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function duplicateApplicationform(int $id, array $overrides = []): void
+    {
+        $connection = ConnectionManager::get('test');
+        $record = $connection->execute(
+            'SELECT * FROM applicationforms WHERE id = :id',
+            ['id' => 1],
+            ['id' => 'integer'],
+        )->fetch('assoc');
+        $record = array_replace($record, $overrides, ['id' => $id]);
+        $connection->insert('applicationforms', $record);
+    }
+
+    private function countPdfPages(string $pdf): int
+    {
+        $reader = new Mpdf(['tempDir' => TMP]);
+
+        return $reader->setSourceFile(StreamReader::createByString($pdf));
     }
 
     public function testLaCreationDesactiveLesAssistantesSansDepartementEtAfficheLeDepartementEnPremier(): void

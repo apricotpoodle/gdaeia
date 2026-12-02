@@ -74,6 +74,11 @@ affichés avec un libellé et un renforcement par couleur. L'action Web
 `/applicationforms/viewpdf/{id}` est protégée par `ApplicationformPolicy` et
 retourne le document inline avec un nom `dae-{id}.pdf`.
 
+`generateMerged()` reprend la génération sécurisée de chaque demande puis
+fusionne les pages dans l'ordre reçu avec le support FPDI déjà fourni par mPDF.
+Le contrôleur autorise toutes les demandes avant d'appeler le service ; les
+droits des champs et du workflow restent donc ceux de chaque PDF individuel.
+
 ## Circuits locaux de validation (0017)
 
 `ValidationCircuitAdministrationService` centralise les habilitations, les

@@ -9,6 +9,7 @@ use App\Model\Entity\User;
 use App\Service\ApplicationformZeroWorkingDaysNotifier;
 use App\Service\Pdf\ApplicationformPdfService;
 use App\Service\Workflow\ApplicationformValidationWorkflow;
+use Authorization\Exception\ForbiddenException;
 use Cake\Event\EventInterface;
 use Cake\Http\Response;
 use Exception;
@@ -22,6 +23,8 @@ use Exception;
  */
 class ApplicationformsController extends AppController
 {
+    private const MAX_BULK_PDF_APPLICATIONFORMS = 50;
+
     /** @inheritDoc */
     public function beforeFilter(EventInterface $event): void
     {
@@ -112,6 +115,108 @@ class ApplicationformsController extends AppController
                 sprintf('inline; filename="dae-%s.pdf"', $applicationform->get(Applicationform::FIELD_ID)),
             )
             ->withStringBody($content);
+    }
+
+    /**
+     * Produit un PDF unique à partir d'une liste ordonnée de DAE autorisées.
+     *
+     * @return \Cake\Http\Response Réponse PDF inline ou page d'erreur française.
+     */
+    public function viewpdfBulk(): Response
+    {
+        $ids = $this->parseBulkPdfIds($this->request->getQuery('ids'));
+        if ($ids instanceof Response) {
+            return $ids;
+        }
+
+        /** @var list<\App\Model\Entity\Applicationform> $applicationforms */
+        $applicationforms = [];
+        foreach ($ids as $id) {
+            $applicationform = $this->Applicationforms->find()
+                ->contain([
+                    'Departments', 'Contracttypes', 'Hiringreasons', 'Budgetfeatures',
+                    'Professionalcategories', 'Worktimes', 'Periods',
+                ])
+                ->where(['Applicationforms.id' => $id])
+                ->first();
+            if ($applicationform === null) {
+                return $this->pdfBulkErrorResponse(
+                    404,
+                    __('Une demande de la sélection est introuvable.'),
+                );
+            }
+
+            try {
+                $this->Authorization->authorize($applicationform, 'viewpdf');
+            } catch (ForbiddenException) {
+                return $this->pdfBulkErrorResponse(
+                    403,
+                    __('Vous ne pouvez pas exporter toutes les demandes sélectionnées.'),
+                );
+            }
+            $applicationforms[] = $applicationform;
+        }
+
+        /** @var \Authorization\IdentityInterface $identity */
+        $identity = $this->request->getAttribute('identity');
+        $content = (new ApplicationformPdfService())->generateMerged($applicationforms, $identity);
+
+        return $this->response
+            ->withType('application/pdf')
+            ->withHeader('Content-Disposition', 'inline; filename="dae-selectionnee.pdf"')
+            ->withStringBody($content);
+    }
+
+    /**
+     * Valide la liste d'identifiants reçue par la route PDF groupée.
+     *
+     * @param mixed $value Valeur brute du paramètre `ids[]`.
+     * @return \Cake\Http\Response|list<int> Identifiants valides ou page d'erreur.
+     */
+    private function parseBulkPdfIds(mixed $value): array|Response
+    {
+        if ($value === null || $value === []) {
+            return $this->pdfBulkErrorResponse(422, __('Sélectionnez au moins une demande.'));
+        }
+        if (!is_array($value) || !array_is_list($value)) {
+            return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+        }
+        if (count($value) > self::MAX_BULK_PDF_APPLICATIONFORMS) {
+            return $this->pdfBulkErrorResponse(422, __('La sélection ne peut pas contenir plus de 50 demandes.'));
+        }
+
+        $ids = [];
+        foreach ($value as $rawId) {
+            if (!is_string($rawId) && !is_int($rawId)) {
+                return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+            }
+            $rawId = (string)$rawId;
+            if (!preg_match('/^[1-9][0-9]*$/D', $rawId)) {
+                return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+            }
+
+            $id = filter_var($rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!is_int($id)) {
+                return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+            }
+            if (in_array($id, $ids, true)) {
+                return $this->pdfBulkErrorResponse(
+                    422,
+                    __('La sélection contient plusieurs fois la même demande.'),
+                );
+            }
+            $ids[] = $id;
+        }
+
+        return $ids;
+    }
+
+    /** Rend une page d'erreur destinée à l'onglet du PDF groupé. */
+    private function pdfBulkErrorResponse(int $status, string $message): Response
+    {
+        $this->set('errorMessage', $message);
+
+        return $this->render('pdf_bulk_error')->withStatus($status);
     }
 
     /**

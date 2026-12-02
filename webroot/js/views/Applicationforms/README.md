@@ -8,6 +8,13 @@ utilisent la même grille distante, les commandes de ligne de `ButtonFactory`
 et les commandes groupées rendues par `ApplicationformsActions`. Les mutations
 passent par les endpoints API et leurs Policies serveur.
 
+Les deux listes proposent aussi « Ouvrir les PDF de la sélection ». Le script
+utilise uniquement les lignes cochées, dans l'ordre affiché, construit la
+requête vers `/applicationforms/viewpdf-bulk` et ouvre le PDF valide dans un
+nouvel onglet. Une sélection vide, mal formée, répétée ou supérieure à 50 est
+signalée par un message français avant l'appel ; le serveur revalide toujours
+les identifiants et les autorisations de chaque demande.
+
 La liste courante affiche aussi le compteur « À valider ». Le bouton recharge la
 grille avec `pending_validation=1` ; compteur et filtre utilisent le même
 finder serveur. Le compteur est relu au chargement de la liste et après les

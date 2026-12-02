@@ -242,4 +242,21 @@ final class ApplicationformsActions
             ['id' => 'restore-selected', 'class' => 'btn btn-outline-success'],
         );
     }
+
+    /** Commande protégée d'export PDF groupé des demandes cochées. */
+    public static function viewPdfBulk(): UiAction
+    {
+        return new UiAction(
+            UiAction::TYPE_BUTTON,
+            __('Ouvrir les PDF de la sélection'),
+            'fa-file-pdf',
+            '#',
+            'index',
+            'Applicationforms',
+            [
+                'id' => 'viewpdf-bulk-selected',
+                'class' => 'btn btn-outline-warning',
+            ],
+        );
+    }
 }

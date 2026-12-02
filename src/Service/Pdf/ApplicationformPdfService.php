@@ -8,12 +8,18 @@ use App\Model\Entity\Applicationvalidationstep;
 use App\Model\Entity\Period;
 use App\Service\Metadata\FieldMetadataProviderInterface;
 use App\Service\Metadata\FieldMetadataService;
+use App\Service\SalaryCalculationService;
 use App\Service\Security\FieldAuthorizationService;
+use App\Service\WorkingDaysService;
 use Authorization\IdentityInterface;
+use Cake\I18n\Number;
 use Cake\ORM\TableRegistry;
+use DateTimeImmutable;
 use DateTimeInterface;
+use InvalidArgumentException;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
+use setasign\Fpdi\PdfParser\StreamReader;
 
 /** Produit le PDF sécurisé d'une demande de recrutement. */
 final class ApplicationformPdfService
@@ -32,6 +38,7 @@ final class ApplicationformPdfService
         'professionalcategory_id' => 'viewZoneRemuneration',
         'worktime_id' => 'viewZoneRemuneration',
         'grossremuneration' => 'viewZoneRemuneration',
+        'salary_base' => 'viewZoneRemuneration',
         'period_id' => 'viewZoneRemuneration',
         'workingtimedistribution' => 'viewZoneRemuneration',
         'control_management_validation' => 'viewZoneReserves',
@@ -77,6 +84,67 @@ final class ApplicationformPdfService
     }
 
     /**
+     * Génère puis fusionne les PDF sécurisés des demandes dans l'ordre reçu.
+     *
+     * @param list<\App\Model\Entity\Applicationform> $applicationforms Demandes autorisées à exporter.
+     * @param \Authorization\IdentityInterface $identity Opérateur courant.
+     * @return string Contenu binaire du PDF fusionné.
+     * @throws \InvalidArgumentException Si aucune demande n'est fournie.
+     */
+    public function generateMerged(array $applicationforms, IdentityInterface $identity): string
+    {
+        if ($applicationforms === []) {
+            throw new InvalidArgumentException('Au moins une demande est nécessaire pour produire un PDF.');
+        }
+
+        $sourcePdfs = [];
+        foreach ($applicationforms as $applicationform) {
+            $sourcePdfs[] = $this->generate($applicationform, $identity);
+        }
+
+        return $this->mergePdfs($sourcePdfs);
+    }
+
+    /**
+     * Fusionne les PDF reçus en conservant leur ordre et celui de leurs pages.
+     *
+     * @param list<string> $sourcePdfs Contenus PDF à fusionner.
+     * @return string Contenu binaire du PDF fusionné.
+     * @throws \InvalidArgumentException Si aucun PDF n'est fourni.
+     */
+    public function mergePdfs(array $sourcePdfs): string
+    {
+        if ($sourcePdfs === []) {
+            throw new InvalidArgumentException('Au moins un PDF est nécessaire pour produire un document fusionné.');
+        }
+
+        $mergedPdf = new Mpdf([
+            'format' => 'A4',
+            'orientation' => 'P',
+            'tempDir' => TMP,
+            'default_font' => 'dejavusans',
+        ]);
+        $mergedPdf->SetTitle(__('Export groupé des demandes de recrutement'));
+        $mergedPdf->SetAuthor('GDAETF2');
+        $mergedPageCount = 0;
+
+        foreach ($sourcePdfs as $sourcePdf) {
+            $sourcePageCount = $mergedPdf->setSourceFile(StreamReader::createByString($sourcePdf));
+
+            for ($pageNumber = 1; $pageNumber <= $sourcePageCount; $pageNumber++) {
+                $templateId = $mergedPdf->importPage($pageNumber);
+                if ($mergedPageCount > 0) {
+                    $mergedPdf->AddPage();
+                }
+                $mergedPdf->useTemplate($templateId, 0, 0, null, null, true);
+                $mergedPageCount++;
+            }
+        }
+
+        return $mergedPdf->Output('', Destination::STRING_RETURN);
+    }
+
+    /**
      * @param array<string, string> $schema Autorisations de champs existantes.
      * @param list<\App\Model\Entity\Applicationvalidationstep> $steps Étapes du cycle.
      */
@@ -88,6 +156,7 @@ final class ApplicationformPdfService
     ): string {
         $rows = [];
         $metadata = $this->metadata ?? new FieldMetadataService();
+        $salaryBase = $this->salaryBaseForPdf($applicationform);
         $fields = [
             'jobtitle' => [$metadata->label('Applicationforms', 'jobtitle'), $applicationform->jobtitle],
             'department_id' => [
@@ -133,11 +202,19 @@ final class ApplicationformPdfService
             ],
             'grossremuneration' => [
                 $metadata->label('Applicationforms', 'grossremuneration'),
-                $applicationform->grossremuneration,
+                $applicationform->grossremuneration === null
+                    ? null
+                    : Number::precision($applicationform->grossremuneration, 2, ['locale' => 'fr_FR']),
             ],
             'period_id' => [
                 $metadata->label('Applicationforms', 'period_id'),
                 $applicationform->period?->get(Period::FIELD_NAME),
+            ],
+            'salary_base' => [
+                __('Salaire de base calculé'),
+                $salaryBase === null
+                    ? '-'
+                    : Number::currency($salaryBase, 'EUR', ['locale' => 'fr_FR']),
             ],
             'qualification' => [
                 $metadata->label('Applicationforms', 'qualification'),
@@ -221,6 +298,86 @@ final class ApplicationformPdfService
         $zonePermission = self::FIELD_ZONE_PERMISSIONS[$field] ?? null;
 
         return $zonePermission === null || $identity->can($zonePermission, $applicationform);
+    }
+
+    /** Calcule à la volée le salaire de base absent des anciennes demandes. */
+    private function salaryBaseForPdf(Applicationform $applicationform): ?string
+    {
+        $salaryBase = $applicationform->salary_base;
+        if ($salaryBase !== null && $salaryBase !== '') {
+            return $salaryBase;
+        }
+
+        $periodCode = strtoupper(trim((string)$applicationform->period?->get(Period::FIELD_CODE)));
+        if ($periodCode === '' || $applicationform->grossremuneration === null) {
+            return null;
+        }
+
+        $workingDaysValue = $applicationform->get(Applicationform::FIELD_WORKING_DAYS);
+        $workingDays = $workingDaysValue === null || $workingDaysValue === ''
+            ? null
+            : (int)$workingDaysValue;
+        if ($workingDays === null && $periodCode === Period::CODE_EUR_PER_DAY) {
+            $workingDays = $this->estimateWorkingDays($applicationform);
+        }
+
+        $kCoefficient = $periodCode === Period::CODE_K_PER_MONTH
+            ? $this->configuredKCoefficient()
+            : SalaryCalculationService::DEFAULT_K_COEFFICIENT;
+
+        try {
+            return (new SalaryCalculationService())->calculateForPeriodCode(
+                $periodCode,
+                $applicationform->grossremuneration,
+                $workingDays,
+                $kCoefficient,
+            );
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    /** Retourne le coefficient k configuré, ou sa valeur par défaut historique. */
+    private function configuredKCoefficient(): float
+    {
+        $setting = TableRegistry::getTableLocator()->get('WorkflowSettings')->find()
+            ->where(['name' => 'salary.k_coefficient'])->first();
+        $value = $setting?->get('value');
+
+        return is_numeric($value) && (float)$value > 0
+            ? (float)$value
+            : SalaryCalculationService::DEFAULT_K_COEFFICIENT;
+    }
+
+    /** Estime les jours ouvrés d'une ancienne demande journalière. */
+    private function estimateWorkingDays(Applicationform $applicationform): ?int
+    {
+        $begin = $this->dateForWorkingDays($applicationform->get(Applicationform::FIELD_BEGIN_AT));
+        $end = $this->dateForWorkingDays($applicationform->get(Applicationform::FIELD_END_AT));
+        if ($begin === null || $end === null || $end < $begin) {
+            return null;
+        }
+
+        return (new WorkingDaysService())->countWorkingDays($begin, $end);
+    }
+
+    /** Convertit une valeur ORM ou textuelle en date civile. */
+    private function dateForWorkingDays(mixed $value): ?DateTimeImmutable
+    {
+        if ($value instanceof DateTimeInterface) {
+            return DateTimeImmutable::createFromInterface($value)->setTime(0, 0);
+        }
+        if (is_object($value) && method_exists($value, 'format')) {
+            $value = $value->format('Y-m-d');
+        }
+        if (!is_string($value) || $value === '') {
+            return null;
+        }
+
+        $dateText = substr($value, 0, 10);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $dateText);
+
+        return $date !== false && $date->format('Y-m-d') === $dateText ? $date : null;
     }
 
     /** Construit une ligne du tableau du cycle de validation. */

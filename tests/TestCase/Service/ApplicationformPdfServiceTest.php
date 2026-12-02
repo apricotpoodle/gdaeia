@@ -4,12 +4,17 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Service;
 
 use App\Model\Entity\Applicationform;
+use App\Model\Entity\Period;
 use App\Service\Metadata\FieldMetadataProviderInterface;
 use App\Service\Pdf\ApplicationformPdfService;
 use Authorization\IdentityInterface;
+use Cake\I18n\Number;
 use Cake\ORM\Entity;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use setasign\Fpdi\PdfParser\StreamReader;
 
 final class ApplicationformPdfServiceTest extends TestCase
 {
@@ -71,6 +76,87 @@ final class ApplicationformPdfServiceTest extends TestCase
         $this->assertStringContainsString('Validation autorisée', $html);
     }
 
+    public function testLePdfFormateLesDeuxRemunerationsSelonLaLocaleFrancaise(): void
+    {
+        $grossRemuneration = '2450.75';
+        $salaryBase = '180.25';
+        $html = $this->renderHtml($this->applicationform([
+            'id' => 12,
+            'grossremuneration' => $grossRemuneration,
+            'salary_base' => $salaryBase,
+        ]));
+        $formattedGrossRemuneration = Number::precision($grossRemuneration, 2, ['locale' => 'fr_FR']);
+        $formattedSalaryBase = Number::currency($salaryBase, 'EUR', ['locale' => 'fr_FR']);
+
+        $this->assertStringContainsString(',75', $formattedGrossRemuneration);
+        $this->assertStringContainsString('<td>' . $formattedGrossRemuneration . '</td>', $html);
+        $this->assertStringContainsString('Salaire de base calculé', $html);
+        $this->assertStringContainsString(',25', $formattedSalaryBase);
+        $this->assertStringContainsString($formattedSalaryBase, $html);
+    }
+
+    public function testLePdfMasqueLesDeuxRemunerationsQuandLaZoneNestPasVisible(): void
+    {
+        $html = $this->renderHtml(
+            $this->applicationform([
+                'id' => 12,
+                'grossremuneration' => '2450.75',
+                'salary_base' => '180.25',
+            ]),
+            remunerationVisible: false,
+        );
+
+        $this->assertStringNotContainsString('grossremuneration', $html);
+        $this->assertStringNotContainsString('Salaire de base calculé', $html);
+    }
+
+    public function testLePdfCalculeLeSalaireDeBaseManquantPourUneAncienneDemande(): void
+    {
+        $html = $this->renderHtml($this->applicationform([
+            'id' => 12,
+            'grossremuneration' => '2450.75',
+            'salary_base' => null,
+            'period' => new Entity(['code' => Period::CODE_EUR_PER_MONTH, 'name' => 'Mois']),
+        ]));
+
+        $this->assertStringContainsString('Salaire de base calculé', $html);
+        $this->assertStringContainsString(
+            Number::currency('2450.75', 'EUR', ['locale' => 'fr_FR']),
+            $html,
+        );
+    }
+
+    public function testLePdfGardeLeChampCalculeVisibleQuandLeMontantEstIndisponible(): void
+    {
+        $html = $this->renderHtml($this->applicationform(['id' => 12]));
+
+        $this->assertMatchesRegularExpression(
+            '/<th>Salaire de base calculé<\/th><td>-<\/td>/',
+            $html,
+        );
+    }
+
+    public function testLePdfPlaceLaPeriodiciteEntreLesDeuxRemunerations(): void
+    {
+        $html = $this->renderHtml($this->applicationform([
+            'id' => 12,
+            'grossremuneration' => '2450.75',
+            'salary_base' => '180.25',
+            'period' => new Entity(['name' => 'Mois']),
+        ]));
+        $grossPosition = strpos($html, '<th>grossremuneration</th>');
+        $periodPosition = strpos($html, '<th>period_id</th>');
+        $salaryBasePosition = strpos($html, '<th>Salaire de base calculé</th>');
+
+        $this->assertTrue(
+            is_int($grossPosition)
+            && is_int($periodPosition)
+            && is_int($salaryBasePosition)
+            && $grossPosition < $periodPosition
+            && $periodPosition < $salaryBasePosition,
+        );
+    }
+
     public function testLePdfMasqueLesChampsReservesSiLaZoneNestPasVisible(): void
     {
         $html = $this->renderHtml(
@@ -111,6 +197,33 @@ final class ApplicationformPdfServiceTest extends TestCase
         $this->assertStringNotContainsString('period_id', $html);
     }
 
+    public function testLaFusionConserveLOrdreDesPagesDesPdfRecus(): void
+    {
+        $firstPdf = $this->pdfWithOrientation('L');
+        $secondPdf = $this->pdfWithOrientation('P');
+
+        $mergedPdf = (new ApplicationformPdfService())->mergePdfs([$firstPdf, $secondPdf]);
+        $reader = new Mpdf(['tempDir' => TMP]);
+        $reader->setSourceFile(StreamReader::createByString($mergedPdf));
+        $firstPage = $reader->getTemplateSize($reader->importPage(1));
+        $secondPage = $reader->getTemplateSize($reader->importPage(2));
+
+        $this->assertSame('L', $firstPage['orientation']);
+        $this->assertSame('P', $secondPage['orientation']);
+    }
+
+    private function pdfWithOrientation(string $orientation): string
+    {
+        $pdf = new Mpdf([
+            'format' => 'A4',
+            'orientation' => $orientation,
+            'tempDir' => TMP,
+        ]);
+        $pdf->WriteHTML('<p>Document de test</p>');
+
+        return $pdf->Output('', Destination::STRING_RETURN);
+    }
+
     /**
      * @param array<string, string> $schema
      */
@@ -118,12 +231,15 @@ final class ApplicationformPdfServiceTest extends TestCase
         Applicationform $applicationform,
         array $schema = [],
         bool $reservesVisible = true,
+        bool $remunerationVisible = true,
     ): string {
         $identity = $this->createStub(IdentityInterface::class);
         $identity->method('can')->willReturnCallback(
-            static fn(string $ability, Applicationform $subject): bool => (
-                $ability !== 'viewZoneReserves' || $reservesVisible
-            ),
+            static fn(string $ability, Applicationform $subject): bool => match ($ability) {
+                'viewZoneReserves' => $reservesVisible,
+                'viewZoneRemuneration' => $remunerationVisible,
+                default => true,
+            },
         );
         $metadata = $this->createStub(FieldMetadataProviderInterface::class);
         $metadata->method('label')->willReturnCallback(

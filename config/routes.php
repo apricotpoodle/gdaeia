@@ -67,6 +67,10 @@ return function (RouteBuilder $routes): void {
             'controller' => 'Applicationforms',
             'action' => 'viewpdf',
         ], ['pass' => ['id']]);
+        $builder->connect('/applicationforms/viewpdf-bulk', [
+            'controller' => 'Applicationforms',
+            'action' => 'viewpdfBulk',
+        ]);
         $builder->connect('/applicationforms/blocked-validations', [
             'controller' => 'Applicationforms',
             'action' => 'blockedValidations',

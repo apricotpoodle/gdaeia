@@ -29,6 +29,16 @@ Après un échec de sauvegarde, les contrôleurs Web appellent `AppController::f
 
 Une sauvegarde échouée sans erreur d'entité reçoit un message générique. Le parcours de demande de réinitialisation du mot de passe garde son message uniforme, qu'une adresse soit connue ou non.
 
+## Export PDF groupé des DAE
+
+La route Web `GET /applicationforms/viewpdf-bulk?ids[]=…` valide la liste
+d'identifiants, charge les demandes dans l'ordre fourni et autorise chacune
+avec `ApplicationformPolicy::canViewpdf()` avant de produire le document. Une
+sélection mal formée retourne HTTP 400 ; une liste vide, répétée ou supérieure
+à 50 retourne HTTP 422. Une demande absente retourne 404 et une demande
+interdite refuse le lot entier avec 403. Les refus affichent une page d'erreur
+française sans PDF partiel. Voir l'[ADR 0079 proposé](../../docs/adr/0079-export-pdf-groupe-applicationforms.md).
+
 ## Autorisation des champs
 
 Les mutations des formulaires Web filtrent leurs données avec les helpers

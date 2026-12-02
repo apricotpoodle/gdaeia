@@ -15,10 +15,12 @@ $this->Html->script('views/Applicationforms/index.js?v=20261125160001', ['type' 
         <div class="d-flex gap-2">
             <?php if ($archivePage): ?>
                 <?= $this->Action->render(\App\View\Action\ApplicationformsActions::index('Retour aux demandes')) ?>
+                <?= $this->Action->render(\App\View\Action\ApplicationformsActions::viewPdfBulk()) ?>
                 <?= $this->Action->render(\App\View\Action\ApplicationformsActions::restoreSelected()) ?>
             <?php else: ?>
                 <?= $this->Action->render(\App\View\Action\ApplicationformsActions::archives()) ?>
                 <?= $this->Action->render(\App\View\Action\ApplicationformsActions::pendingValidations()) ?>
+                <?= $this->Action->render(\App\View\Action\ApplicationformsActions::viewPdfBulk()) ?>
                 <?= $this->Action->render(\App\View\Action\ApplicationformsActions::archiveSelected()) ?>
                 <?= $this->Action->render(\App\View\Action\ApplicationformsActions::add()) ?>
             <?php endif; ?>

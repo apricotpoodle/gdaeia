@@ -7,6 +7,9 @@
 import { TabulatorFactory } from '../../core/Tabulator/TabulatorFactory.js?v=20261125160000';
 import { globalTabulatorObserver } from '../../core/Tabulator/TabulatorObserver.js';
 import { FlashManager } from '../../core/FlashManager.js';
+import {
+    openSelectedBulkPdf,
+} from './bulk-pdf.js';
 
 const tableSelector = "#applicationforms-table";
 const isArchivePage = window.location.pathname.replace(/\/$/, '') === '/applicationforms/archives';
@@ -118,6 +121,12 @@ includeArchivedCheckbox?.addEventListener('change', () => {
 
 document.querySelector('#archive-selected')?.addEventListener('click', () => transitionSelected('archive'));
 document.querySelector('#restore-selected')?.addEventListener('click', () => transitionSelected('restore'));
+document.querySelector('#viewpdf-bulk-selected')?.addEventListener('click', () => {
+    openSelectedBulkPdf(applicationformsTable, {
+        showError: (message) => FlashManager.error(message),
+        openUrl: (url) => window.open(url, '_blank', 'noopener'),
+    });
+});
 
 // 2. Écouteurs d'événements Pub/Sub sur le bus global
 if (globalTabulatorObserver) {
