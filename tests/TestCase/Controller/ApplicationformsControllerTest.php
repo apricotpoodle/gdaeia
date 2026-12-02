@@ -240,12 +240,17 @@ class ApplicationformsControllerTest extends TestCase
     {
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
 
-        foreach (['?ids=1', '?ids[]=abc', '?ids[]=0'] as $query) {
+        $invalidSelections = [
+            ['?ids=1', 'La liste des identifiants est mal formée.'],
+            ['?ids[]=abc', 'Identifiant de demande invalide.'],
+            ['?ids[]=0', 'Identifiant de demande invalide.'],
+        ];
+        foreach ($invalidSelections as [$query, $message]) {
             $this->get('/applicationforms/viewpdf-bulk' . $query);
 
             $this->assertResponseCode(400);
             $this->assertHeaderContains('Content-Type', 'text/html');
-            $this->assertResponseContains('La sélection de demandes est invalide.');
+            $this->assertResponseContains($message);
             $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
         }
     }

@@ -179,25 +179,29 @@ class ApplicationformsController extends AppController
             return $this->pdfBulkErrorResponse(422, __('Sélectionnez au moins une demande.'));
         }
         if (!is_array($value) || !array_is_list($value)) {
-            return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+            return $this->pdfBulkErrorResponse(400, __('La liste des identifiants est mal formée.'));
         }
         if (count($value) > self::MAX_BULK_PDF_APPLICATIONFORMS) {
-            return $this->pdfBulkErrorResponse(422, __('La sélection ne peut pas contenir plus de 50 demandes.'));
+            return $this->pdfBulkErrorResponse(
+                422,
+                __('La sélection ne peut pas contenir plus de {0} demandes.', self::MAX_BULK_PDF_APPLICATIONFORMS),
+            );
         }
 
+        $invalidIdMessage = __('Identifiant de demande invalide.');
         $ids = [];
         foreach ($value as $rawId) {
             if (!is_string($rawId) && !is_int($rawId)) {
-                return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+                return $this->pdfBulkErrorResponse(400, $invalidIdMessage);
             }
             $rawId = (string)$rawId;
             if (!preg_match('/^[1-9][0-9]*$/D', $rawId)) {
-                return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+                return $this->pdfBulkErrorResponse(400, $invalidIdMessage);
             }
 
             $id = filter_var($rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if (!is_int($id)) {
-                return $this->pdfBulkErrorResponse(400, __('La sélection de demandes est invalide.'));
+                return $this->pdfBulkErrorResponse(400, $invalidIdMessage);
             }
             if (in_array($id, $ids, true)) {
                 return $this->pdfBulkErrorResponse(
