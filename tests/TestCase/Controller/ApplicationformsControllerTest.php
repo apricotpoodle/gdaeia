@@ -90,6 +90,8 @@ class ApplicationformsControllerTest extends TestCase
         $this->assertSame(4, substr_count($body, 'role="region" tabindex="0"'));
         $this->assertStringContainsString('Créer la demande', $body);
         $this->assertStringContainsString('applicationforms.css', $body);
+        $this->assertChampPosteEtCgrRendusHorizontalement($body);
+        $this->assertCollaborateurMasqueMaisActif($body);
     }
 
     public function testLEditionRendLesZonesDeSaisieDefilantesEtAccessiblesAuClavier(): void
@@ -105,6 +107,32 @@ class ApplicationformsControllerTest extends TestCase
         $this->assertSame(4, substr_count($body, 'role="region" tabindex="0"'));
         $this->assertStringContainsString('Enregistrer les modifications', $body);
         $this->assertStringContainsString('applicationforms.css', $body);
+        $this->assertChampPosteEtCgrRendusHorizontalement($body);
+        $this->assertCollaborateurMasqueMaisActif($body);
+    }
+
+    private function assertChampPosteEtCgrRendusHorizontalement(string $body): void
+    {
+        $this->assertSame(2, substr_count($body, 'class="applicationform-horizontal-row"'));
+        $this->assertSame(2, substr_count($body, 'applicationform-horizontal-label'));
+        $this->assertSame(2, substr_count($body, 'class="applicationform-horizontal-controls"'));
+        $this->assertStringContainsString('id="jobtitle"', $body);
+        $this->assertStringContainsString('id="cgr-components-container"', $body);
+        $this->assertStringContainsString('id="cgr-final-input"', $body);
+    }
+
+    private function assertCollaborateurMasqueMaisActif(string $body): void
+    {
+        $this->assertStringContainsString(
+            'class="col-md-6 collaborator-select-wrapper d-none"',
+            $body,
+        );
+        $this->assertSame(
+            1,
+            preg_match('/<select\\b(?=[^>]*\\bname="collaborator_id")([^>]*)>/s', $body, $matches),
+        );
+        $this->assertStringContainsString('id="collaborator-id"', $matches[1]);
+        $this->assertStringNotContainsString('disabled', $matches[1]);
     }
 
     public function testLaZoneReserveeNestPasExposeeSansDroitDeConsultation(): void

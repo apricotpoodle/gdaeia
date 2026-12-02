@@ -95,18 +95,25 @@ $isLegacyCandidateName = !$applicationform->isNew()
 
             <!-- Intitulé du poste -->
             <div class="col-md-12">
-                <?= $this->Form->control('jobtitle', [
-                    'id' => 'jobtitle',
-                    'label' => ['text' => $this->FieldMetadata->label('Applicationforms', 'jobtitle'), 'class' => 'form-label fs-7 fw-medium'],
-                    'class' => 'form-control form-control-sm',
-                    'placeholder' => __('Saisir l\'intitulé du poste...'),
-                    'required' => true,
-                    'disabled' => !$canEditAdmin,
-                ]) ?>
+                <div class="applicationform-horizontal-row">
+                    <label for="jobtitle" class="form-label fs-7 fw-medium applicationform-horizontal-label">
+                        <?= $this->FieldMetadata->label('Applicationforms', 'jobtitle') ?>
+                    </label>
+                    <div class="applicationform-horizontal-controls">
+                        <?= $this->Form->control('jobtitle', [
+                            'id' => 'jobtitle',
+                            'label' => false,
+                            'class' => 'form-control form-control-sm',
+                            'placeholder' => __('Saisir l\'intitulé du poste...'),
+                            'required' => true,
+                            'disabled' => !$canEditAdmin,
+                        ]) ?>
+                    </div>
+                </div>
             </div>
 
             <!-- Sélecteur Collaborateur Interne -->
-            <div class="col-md-6 collaborator-select-wrapper">
+            <div class="col-md-6 collaborator-select-wrapper d-none">
                 <?= $this->Form->control('collaborator_id', [
                     'id' => 'collaborator-id',
                     'label' => ['text' => $this->FieldMetadata->label('Applicationforms', 'collaborator_id'), 'class' => 'form-label fs-7 fw-medium'],
@@ -154,26 +161,30 @@ $isLegacyCandidateName = !$applicationform->isNew()
 
             <!-- Saisie dynamique du Code CGR -->
             <div class="col-md-12 mt-2">
-                <label class="form-label fs-7 fw-medium text-primary">
-                    <i class="fa-solid fa-sitemap me-1"></i> <?= $this->FieldMetadata->label('Applicationforms', 'cgr') ?>
-                </label>
+                <div class="applicationform-horizontal-row">
+                    <label class="form-label fs-7 fw-medium text-primary applicationform-horizontal-label">
+                        <i class="fa-solid fa-sitemap me-1"></i> <?= $this->FieldMetadata->label('Applicationforms', 'cgr') ?>
+                    </label>
 
-                <!-- 1. Conteneur vide où le JavaScript injectera les select (Secteur, Axe, etc.) -->
-                <div id="cgr-components-container" class="d-flex flex-wrap gap-2 mb-2"></div>
+                    <div class="applicationform-horizontal-controls">
+                        <!-- 1. Conteneur vide où le JavaScript injectera les select (Secteur, Axe, etc.) -->
+                        <div id="cgr-components-container" class="d-flex flex-wrap gap-2 mb-2"></div>
 
-                <!-- 2. Champ cible lu par CakePHP lors de la sauvegarde -->
-                <?= $this->Form->control('cgr', [
-                    'id' => 'cgr-final-input',
-                    'type' => 'text',
-                    'label' => false,
-                    'class' => 'form-control form-control-sm bg-light',
-                    'readonly' => true,
-                    'data-can-load-cgr-config' => $canLoadCgrConfig ? 'true' : 'false',
-                    'disabled' => !$canEditAdmin,
-                    'placeholder' => __('Sélectionnez d\'abord un département...')
-                ]) ?>
-                <div id="cgr-config-error" class="form-text text-danger" role="alert" aria-live="polite" hidden>
-                    <?= __('La configuration du CGR n’a pas pu être chargée.') ?>
+                        <!-- 2. Champ cible lu par CakePHP lors de la sauvegarde -->
+                        <?= $this->Form->control('cgr', [
+                            'id' => 'cgr-final-input',
+                            'type' => 'text',
+                            'label' => false,
+                            'class' => 'form-control form-control-sm bg-light',
+                            'readonly' => true,
+                            'data-can-load-cgr-config' => $canLoadCgrConfig ? 'true' : 'false',
+                            'disabled' => !$canEditAdmin,
+                            'placeholder' => __('Sélectionnez d\'abord un département...')
+                        ]) ?>
+                        <div id="cgr-config-error" class="form-text text-danger" role="alert" aria-live="polite" hidden>
+                            <?= __('La configuration du CGR n’a pas pu être chargée.') ?>
+                        </div>
+                    </div>
                 </div>
             </div>
 
