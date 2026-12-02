@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Mailer\DepartmentDeactivationMailer;
 use App\Model\Entity\Department;
 use App\Model\Table\DepartmentsTable;
@@ -927,7 +928,7 @@ final class DepartmentsController extends AppController
     /** Transforme une règle métier refusée en réponse JSON HTTP 409. */
     private function domainError(DomainException $exception): Response
     {
-        return $this->response->withType('application/json')->withStatus(409)
+        return $this->response->withType('application/json')->withStatus(HttpStatusCode::HTTP_CONFLICT)
             ->withStringBody((string)json_encode([
                 'success' => false,
                 'message' => $exception->getMessage(),

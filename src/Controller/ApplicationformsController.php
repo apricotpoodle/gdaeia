@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Applicationform;
 use App\Model\Entity\Period;
 use App\Model\Entity\User;
@@ -141,7 +142,7 @@ class ApplicationformsController extends AppController
                 ->first();
             if ($applicationform === null) {
                 return $this->pdfBulkErrorResponse(
-                    404,
+                    HttpStatusCode::HTTP_NOT_FOUND,
                     __('Une demande de la sélection est introuvable.'),
                 );
             }
@@ -150,7 +151,7 @@ class ApplicationformsController extends AppController
                 $this->Authorization->authorize($applicationform, 'viewpdf');
             } catch (ForbiddenException) {
                 return $this->pdfBulkErrorResponse(
-                    403,
+                    HttpStatusCode::HTTP_FORBIDDEN,
                     __('Vous ne pouvez pas exporter toutes les demandes sélectionnées.'),
                 );
             }
@@ -176,14 +177,20 @@ class ApplicationformsController extends AppController
     private function parseBulkPdfIds(mixed $value): array|Response
     {
         if ($value === null || $value === []) {
-            return $this->pdfBulkErrorResponse(422, __('Sélectionnez au moins une demande.'));
+            return $this->pdfBulkErrorResponse(
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+                __('Sélectionnez au moins une demande.'),
+            );
         }
         if (!is_array($value) || !array_is_list($value)) {
-            return $this->pdfBulkErrorResponse(400, __('La liste des identifiants est mal formée.'));
+            return $this->pdfBulkErrorResponse(
+                HttpStatusCode::HTTP_BAD_REQUEST,
+                __('La liste des identifiants est mal formée.'),
+            );
         }
         if (count($value) > self::MAX_BULK_PDF_APPLICATIONFORMS) {
             return $this->pdfBulkErrorResponse(
-                422,
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
                 __('La sélection ne peut pas contenir plus de {0} demandes.', self::MAX_BULK_PDF_APPLICATIONFORMS),
             );
         }
@@ -192,20 +199,20 @@ class ApplicationformsController extends AppController
         $ids = [];
         foreach ($value as $rawId) {
             if (!is_string($rawId) && !is_int($rawId)) {
-                return $this->pdfBulkErrorResponse(400, $invalidIdMessage);
+                return $this->pdfBulkErrorResponse(HttpStatusCode::HTTP_BAD_REQUEST, $invalidIdMessage);
             }
             $rawId = (string)$rawId;
             if (!preg_match('/^[1-9][0-9]*$/D', $rawId)) {
-                return $this->pdfBulkErrorResponse(400, $invalidIdMessage);
+                return $this->pdfBulkErrorResponse(HttpStatusCode::HTTP_BAD_REQUEST, $invalidIdMessage);
             }
 
             $id = filter_var($rawId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if (!is_int($id)) {
-                return $this->pdfBulkErrorResponse(400, $invalidIdMessage);
+                return $this->pdfBulkErrorResponse(HttpStatusCode::HTTP_BAD_REQUEST, $invalidIdMessage);
             }
             if (in_array($id, $ids, true)) {
                 return $this->pdfBulkErrorResponse(
-                    422,
+                    HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
                     __('La sélection contient plusieurs fois la même demande.'),
                 );
             }
@@ -486,7 +493,7 @@ class ApplicationformsController extends AppController
         if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
             return $this->response
                 ->withType('application/json')
-                ->withStatus($success ? 200 : 400)
+                ->withStatus($success ? HttpStatusCode::HTTP_OK : HttpStatusCode::HTTP_BAD_REQUEST)
                 ->withStringBody((string)json_encode([
                     'success' => $success,
                     'message' => $message,

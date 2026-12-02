@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Period;
 use App\Model\Entity\User;
 use App\Service\ApplicationformArchivalService;
@@ -69,7 +70,7 @@ class ApplicationformsControllerTest extends TestCase
     {
         $this->get('/api/applicationforms.json');
 
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNAUTHORIZED);
         $this->assertHeaderContains('Content-Type', 'application/json');
         $this->assertResponseContains('Votre session a expiré. Veuillez vous reconnecter.');
     }
@@ -120,7 +121,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/getCgrConfig/invalide.json');
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testLEndpointConfigurationCgrRefuseUnDepartementHorsPerimetre(): void
@@ -134,7 +135,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/getCgrConfig/3.json');
 
-        $this->assertResponseCode(404);
+        $this->assertResponseCode(HttpStatusCode::HTTP_NOT_FOUND);
     }
 
     public function testLEndpointConfigurationCgrExigeLeDroitDeCreerUneDae(): void
@@ -147,7 +148,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/getCgrConfig/2.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLEndpointAssistantesFiltreLesOptionsParDepartement(): void
@@ -176,7 +177,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/assistants-for-department.json?department_id=3');
 
-        $this->assertResponseCode(404);
+        $this->assertResponseCode(HttpStatusCode::HTTP_NOT_FOUND);
     }
 
     public function testLEndpointAssistantesRefuseUnIdentifiantInvalideAvec422(): void
@@ -185,7 +186,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/assistants-for-department.json?department_id=invalide');
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testLEndpointAssistantesExigeLeDroitDeCreerUneDae(): void
@@ -199,7 +200,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/assistants-for-department.json?department_id=2');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLaCreationApiRefuseUneAssistanteHorsDepartement(): void
@@ -214,7 +215,7 @@ class ApplicationformsControllerTest extends TestCase
             'jobtitle' => 'Poste avec assistante hors département',
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"field":"assistant_id"');
     }
 
@@ -241,7 +242,7 @@ class ApplicationformsControllerTest extends TestCase
             'working_days' => 2,
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"field":"period_id"');
     }
 
@@ -304,7 +305,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/edit/1.json', ['grossremuneration' => '30.0000']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"field":"grossremuneration"');
     }
 
@@ -406,7 +407,7 @@ class ApplicationformsControllerTest extends TestCase
             'working_days' => 0,
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertSame([], ApplicationformNotificationCaptureTransport::$recipients);
     }
 
@@ -471,7 +472,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/managers-for-department.json?department_id=3');
 
-        $this->assertResponseCode(404);
+        $this->assertResponseCode(HttpStatusCode::HTTP_NOT_FOUND);
     }
 
     public function testLEndpointResponsablesRetourne404PourUnDepartementAbsent(): void
@@ -480,7 +481,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/managers-for-department.json?department_id=999');
 
-        $this->assertResponseCode(404);
+        $this->assertResponseCode(HttpStatusCode::HTTP_NOT_FOUND);
     }
 
     public function testLEndpointResponsablesRetourne422PourUnIdentifiantInvalide(): void
@@ -489,7 +490,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/managers-for-department.json?department_id=invalide');
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testLEndpointResponsablesExigeLeDroitDeCreerUneDae(): void
@@ -503,7 +504,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms/managers-for-department.json?department_id=2');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLEditionApiRefuseUneAssistanteNonDemandeuse(): void
@@ -513,7 +514,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/edit/1.json', ['assistant_id' => 2]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"field":"assistant_id"');
     }
 
@@ -538,7 +539,7 @@ class ApplicationformsControllerTest extends TestCase
             'assistant_id' => 4,
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"field":"assistant_id"');
         $applicationform = TableRegistry::getTableLocator()->get('Applicationforms')->get(1);
         $this->assertSame(2, (int)$applicationform->get('department_id'));
@@ -955,7 +956,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/api/applicationforms.json?' . $query);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertHeaderContains('Content-Type', 'application/json');
         $body = json_decode((string)$this->_response->getBody(), true);
         $this->assertSame([
@@ -1006,7 +1007,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/edit/1.json', ['jobtitle' => '']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('Champ « Intitulé du poste » :');
         $this->assertResponseContains('"field":"jobtitle","label":"Intitulé du poste","reason":');
@@ -1038,7 +1039,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/add.json', ['jobtitle' => '']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('"message":"Champ «');
         $this->assertResponseContains('"field":"jobtitle","label":"Intitulé du poste","reason":');
@@ -1092,7 +1093,7 @@ class ApplicationformsControllerTest extends TestCase
             'working_days' => 4,
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('Le nombre de jours travaillés ne peut pas dépasser la durée de la période.');
     }
@@ -1163,7 +1164,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/archive.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $archived = $connection->execute(
             'SELECT archived FROM applicationforms WHERE id = 1',
         )->fetchColumn(0);
@@ -1270,7 +1271,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/archive-bulk.json', ['ids' => [1]]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $archived = $connection->execute(
             'SELECT archived FROM applicationforms WHERE id = 1',
         )->fetchColumn(0);
@@ -1310,7 +1311,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/duplicate.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLaDuplicationRetourneLesChampsACorriger(): void
@@ -1322,7 +1323,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/duplicate.json');
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('"field":"jobtitle"');
         $this->assertResponseContains('La duplication est bloqu\u00e9e');
@@ -1383,7 +1384,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/validation/start.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Vérifie le contrat JSON des préconditions qui empêchent le lancement. */
@@ -1396,7 +1397,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/validation/start.json');
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertHeaderContains('Content-Type', 'application/json');
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('"errors":["Aucune s');
@@ -1518,7 +1519,7 @@ class ApplicationformsControllerTest extends TestCase
             'comment' => '',
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('"errors":["Un commentaire est obligatoire');
     }
@@ -1596,7 +1597,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->put('/api/applicationforms/1.json', ['department_id' => 2]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"field":"department_id"');
         $this->assertResponseContains('verrouillés');
     }
@@ -1614,7 +1615,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->put('/api/applicationforms/1.json', ['contracttype_id' => 2]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $body = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertFalse($body['success']);
         $this->assertNotEmpty($body['message']);
@@ -1631,7 +1632,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->put('/api/applicationforms/1.json', ['jobtitle' => 'Modification interdite']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Vérifie qu'un Admin visible ne bénéficie d'aucun droit d'édition général. */
@@ -1644,7 +1645,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->put('/api/applicationforms/1.json', ['jobtitle' => 'Modification interdite']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Vérifie qu'un Super Administrateur supprime atomiquement l'AF et son cycle. */
@@ -1714,7 +1715,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/validation/reset.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(1, (int)$connection->execute('SELECT COUNT(*) FROM validation_workflow_runs WHERE id = ' . self::WORKFLOW_TEST_ID)->fetchColumn(0));
         $this->assertSame(1, (int)$connection->execute('SELECT COUNT(*) FROM applicationvalidationsteps WHERE id = ' . self::WORKFLOW_TEST_ID)->fetchColumn(0));
     }
@@ -1727,7 +1728,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->post('/api/applicationforms/1/validation/remind.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Vérifie que l'administrateur relance les validateurs du cycle bloqué. */
@@ -1789,7 +1790,7 @@ class ApplicationformsControllerTest extends TestCase
                 'override' => true,
             ]);
 
-            $this->assertResponseCode(403);
+            $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         });
 
         $this->assertSame($before, $this->workflowSnapshot());

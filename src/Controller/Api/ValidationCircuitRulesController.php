@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use App\Service\DataGrid\TabulatorAdapter;
 use App\Service\ValidationCircuitAdministrationService;
@@ -268,7 +269,8 @@ final class ValidationCircuitRulesController extends AppController
     /** @param array<mixed> $data */
     private function jsonResult(bool $success, string $message, array $data = []): Response
     {
-        return $this->response->withType('application/json')->withStatus($success ? 200 : 422)
+        return $this->response->withType('application/json')
+            ->withStatus($success ? HttpStatusCode::HTTP_OK : HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY)
             ->withStringBody((string)json_encode([
                 'success' => $success, 'message' => $message,
                 'errors' => $success ? [] : [$message], 'data' => $data,

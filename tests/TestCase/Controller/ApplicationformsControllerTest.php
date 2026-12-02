@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Period;
 use App\Model\Entity\User;
 use Cake\Datasource\ConnectionManager;
@@ -184,7 +185,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/applicationforms/viewpdf/1');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLesDeuxListesProposentLaCommandePdfGroupee(): void
@@ -248,7 +249,7 @@ class ApplicationformsControllerTest extends TestCase
         foreach ($invalidSelections as [$query, $message]) {
             $this->get('/applicationforms/viewpdf-bulk' . $query);
 
-            $this->assertResponseCode(400);
+            $this->assertResponseCode(HttpStatusCode::HTTP_BAD_REQUEST);
             $this->assertHeaderContains('Content-Type', 'text/html');
             $this->assertResponseContains($message);
             $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
@@ -261,7 +262,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/applicationforms/viewpdf-bulk');
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertHeaderContains('Content-Type', 'text/html');
         $this->assertResponseContains('Sélectionnez au moins une demande.');
         $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
@@ -279,7 +280,7 @@ class ApplicationformsControllerTest extends TestCase
         foreach ($invalidSelections as [$query, $message]) {
             $this->get('/applicationforms/viewpdf-bulk' . $query);
 
-            $this->assertResponseCode(422);
+            $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
             $this->assertHeaderContains('Content-Type', 'text/html');
             $this->assertResponseContains($message);
             $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
@@ -292,7 +293,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/applicationforms/viewpdf-bulk?ids[]=1&ids[]=9999');
 
-        $this->assertResponseCode(404);
+        $this->assertResponseCode(HttpStatusCode::HTTP_NOT_FOUND);
         $this->assertHeaderContains('Content-Type', 'text/html');
         $this->assertResponseContains('Une demande de la sélection est introuvable.');
         $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());
@@ -310,7 +311,7 @@ class ApplicationformsControllerTest extends TestCase
 
         $this->get('/applicationforms/viewpdf-bulk?ids[]=2&ids[]=1');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertHeaderContains('Content-Type', 'text/html');
         $this->assertResponseContains('Vous ne pouvez pas exporter toutes les demandes sélectionnées.');
         $this->assertStringNotContainsString('%PDF', (string)$this->_response->getBody());

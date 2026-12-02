@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -33,7 +34,7 @@ class UsersControllerTest extends TestCase
     {
         $this->get('/api/users.json');
 
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNAUTHORIZED);
         $this->assertResponseContains('Votre session a expiré. Veuillez vous reconnecter.');
     }
 
@@ -93,7 +94,7 @@ class UsersControllerTest extends TestCase
 
         $this->get('/api/users.json?' . $filters);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     public function testLesListesMassivesExposentLeStatutDeLectureSeule(): void
@@ -334,7 +335,7 @@ class UsersControllerTest extends TestCase
 
         $this->post('/api/users/edit/2.json', ['email' => '']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('Champ « Adresse courriel » :');
         $this->assertResponseContains('"field":"email","label":"Adresse courriel","reason":');
     }
@@ -346,7 +347,7 @@ class UsersControllerTest extends TestCase
 
         $this->post('/api/users/add.json', ['email' => '', 'password' => 'mot-de-passe', 'role_id' => 1]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('"message":"Champ « Adresse courriel » :');
         $this->assertResponseContains('"field":"email","label":"Adresse courriel","reason":');

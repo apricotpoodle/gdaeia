@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Http\HttpStatusCode;
 use Authentication\Authenticator\UnauthenticatedException;
 use Cake\Http\Response;
 use Cake\Log\Log;
@@ -37,7 +38,7 @@ class UnauthenticatedApiMiddleware implements MiddlewareInterface
             ]);
 
             return (new Response())
-                ->withStatus(401)
+                ->withStatus(HttpStatusCode::HTTP_UNAUTHORIZED)
                 ->withType('application/json')
                 ->withStringBody((string)json_encode([
                     'success' => false,

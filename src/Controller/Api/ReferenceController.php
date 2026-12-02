@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use App\Service\DataGrid\TabulatorAdapter;
 use Cake\Datasource\EntityInterface;
@@ -162,7 +163,7 @@ abstract class ReferenceController extends AppController
     /** Retourne une erreur JSON standardisée. */
     protected function jsonError(string $message): Response
     {
-        return $this->response->withType('application/json')->withStatus(400)
+        return $this->response->withType('application/json')->withStatus(HttpStatusCode::HTTP_BAD_REQUEST)
             ->withStringBody((string)json_encode(
                 ['success' => false, 'message' => $message, 'errors' => null],
                 JSON_UNESCAPED_UNICODE,

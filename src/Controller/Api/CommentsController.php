@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Comment;
 use App\Model\Entity\User;
 use Cake\Http\Response;
@@ -120,7 +121,7 @@ class CommentsController extends AppController
             && $comment->get(Comment::FIELD_USER_ID) !== $currentUser->get(User::FIELD_ID)
         ) {
             return $this->response->withType('application/json')
-                ->withStatus(403)
+                ->withStatus(HttpStatusCode::HTTP_FORBIDDEN)
                 ->withStringBody((string)json_encode([
                     'success' => false,
                     'message' => __('Vous n\'êtes pas autorisé à modifier ce commentaire.'),
@@ -161,7 +162,7 @@ class CommentsController extends AppController
 
         if (!$currentUser->issuperuser && $comment->user_id !== $currentUser->id) {
             return $this->response->withType('application/json')
-                ->withStatus(403)
+                ->withStatus(HttpStatusCode::HTTP_FORBIDDEN)
                 ->withStringBody((string)json_encode([
                     'success' => false,
                     'message' => __('Vous n\'êtes pas autorisé à supprimer ce commentaire.'),
@@ -174,7 +175,7 @@ class CommentsController extends AppController
         }
 
         return $this->response->withType('application/json')
-            ->withStatus(400)
+            ->withStatus(HttpStatusCode::HTTP_BAD_REQUEST)
             ->withStringBody((string)json_encode([
                 'success' => false,
                 'message' => __('Impossible de supprimer ce commentaire.'),

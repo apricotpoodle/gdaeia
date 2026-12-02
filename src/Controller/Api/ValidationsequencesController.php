@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use App\Service\Security\PermissionResolver;
 use Cake\Http\Exception\BadRequestException;
@@ -262,7 +263,7 @@ class ValidationsequencesController extends AppController
             return $this->jsonError(
                 __('Le rôle validateur n’est pas associé à tous les départements sélectionnés.'),
                 [],
-                422,
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
             );
         }
 
@@ -404,8 +405,11 @@ class ValidationsequencesController extends AppController
      * @param array<string, mixed> $errors
      * @return \Cake\Http\Response
      */
-    private function jsonError(string $message, array $errors = [], int $status = 400): Response
-    {
+    private function jsonError(
+        string $message,
+        array $errors = [],
+        int $status = HttpStatusCode::HTTP_BAD_REQUEST,
+    ): Response {
         return $this->response->withType('application/json')->withStatus($status)
             ->withStringBody((string)json_encode([
                 'success' => false,

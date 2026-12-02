@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Role;
 use App\Model\Entity\User;
 use Cake\Http\Response;
@@ -98,7 +99,8 @@ class RolesController extends AppController
         }
 
         if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
-            return $this->response->withType('application/json')->withStatus($success ? 200 : 400)
+            return $this->response->withType('application/json')
+                ->withStatus($success ? HttpStatusCode::HTTP_OK : HttpStatusCode::HTTP_BAD_REQUEST)
                 ->withStringBody((string)json_encode(compact('success', 'message')));
         }
 

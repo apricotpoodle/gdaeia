@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Mailer\ValidationWorkflowMailer;
 use App\Model\Entity\Applicationform;
 use App\Model\Entity\Applicationvalidationstep;
@@ -68,7 +69,7 @@ class ApplicationformsController extends AppController
                     false,
                     __('Le cycle ne peut pas être lancé.'),
                     $result['issues'],
-                    422,
+                    HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
                 );
             }
             if (!$result['run'] instanceof ValidationWorkflowRun) {
@@ -80,9 +81,14 @@ class ApplicationformsController extends AppController
         } catch (WorkflowStartFailureException $exception) {
             $this->sendBlockedStartAlert($applicationform, [$exception->getMessage()]);
 
-            return $this->workflowResponse(false, $exception->getMessage(), [], 422);
+            return $this->workflowResponse(
+                false,
+                $exception->getMessage(),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         } catch (RuntimeException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 409);
+            return $this->workflowResponse(false, $exception->getMessage(), [], HttpStatusCode::HTTP_CONFLICT);
         }
     }
 
@@ -142,11 +148,21 @@ class ApplicationformsController extends AppController
         $actor = $this->request->getAttribute('identity')->getOriginalData();
         $approved = ($this->request->getData('decision') === 'accepter');
         if (!$approved && $this->request->getData('decision') !== 'refuser') {
-            return $this->workflowResponse(false, __('Décision de validation invalide.'), [], 422);
+            return $this->workflowResponse(
+                false,
+                __('Décision de validation invalide.'),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
         $stepId = filter_var($this->request->getData('step_id'), FILTER_VALIDATE_INT);
         if ($stepId === false || $stepId < 1) {
-            return $this->workflowResponse(false, __('Étape de validation invalide.'), [], 422);
+            return $this->workflowResponse(
+                false,
+                __('Étape de validation invalide.'),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
         $isProxy = filter_var(
             $this->request->getData('override', false),
@@ -181,7 +197,12 @@ class ApplicationformsController extends AppController
                 'run_id' => $result['run_id'],
             ]);
         } catch (RuntimeException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 422);
+            return $this->workflowResponse(
+                false,
+                $exception->getMessage(),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
     }
 
@@ -206,7 +227,7 @@ class ApplicationformsController extends AppController
                 ['deleted' => $deleted],
             );
         } catch (RuntimeException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 409);
+            return $this->workflowResponse(false, $exception->getMessage(), [], HttpStatusCode::HTTP_CONFLICT);
         }
     }
 
@@ -232,7 +253,12 @@ class ApplicationformsController extends AppController
             }
         }
         if ($cycle === null) {
-            return $this->workflowResponse(false, __('Le cycle de validation n’est plus bloqué.'), [], 409);
+            return $this->workflowResponse(
+                false,
+                __('Le cycle de validation n’est plus bloqué.'),
+                [],
+                HttpStatusCode::HTTP_CONFLICT,
+            );
         }
 
         $recipients = $workflow->recipientsForBlockedCycle($cycle);
@@ -241,7 +267,7 @@ class ApplicationformsController extends AppController
                 false,
                 __('Aucun validateur concerné ne possède une adresse courriel.'),
                 [],
-                409,
+                HttpStatusCode::HTTP_CONFLICT,
             );
         }
         foreach ($recipients as $recipient) {
@@ -380,8 +406,12 @@ class ApplicationformsController extends AppController
      * @param int $status Code HTTP.
      * @return \Cake\Http\Response Réponse JSON.
      */
-    private function workflowResponse(bool $success, string $message, array $details, int $status = 200): Response
-    {
+    private function workflowResponse(
+        bool $success,
+        string $message,
+        array $details,
+        int $status = HttpStatusCode::HTTP_OK,
+    ): Response {
         return $this->response->withType('application/json')->withStatus($status)
             ->withStringBody((string)json_encode([
                 'success' => $success,
@@ -637,7 +667,12 @@ class ApplicationformsController extends AppController
                 $this->configuredKCoefficient(),
             );
         } catch (InvalidArgumentException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 422);
+            return $this->workflowResponse(
+                false,
+                $exception->getMessage(),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
 
         return $this->response->withType('application/json')->withStringBody((string)json_encode([
@@ -711,7 +746,9 @@ class ApplicationformsController extends AppController
                 false,
                 $result->message,
                 $result->errors,
-                $result->category === ApplicationformDuplicationResult::CATEGORY_PERSISTENCE ? 500 : 422,
+                $result->category === ApplicationformDuplicationResult::CATEGORY_PERSISTENCE
+                    ? HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR
+                    : HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
             );
         }
 
@@ -746,7 +783,12 @@ class ApplicationformsController extends AppController
         try {
             return $this->transitionArchive($this->selectedApplicationformIds(), true);
         } catch (UnprocessableContentException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 422);
+            return $this->workflowResponse(
+                false,
+                $exception->getMessage(),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
     }
 
@@ -758,7 +800,12 @@ class ApplicationformsController extends AppController
         try {
             return $this->transitionArchive($this->selectedApplicationformIds(), false);
         } catch (UnprocessableContentException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 422);
+            return $this->workflowResponse(
+                false,
+                $exception->getMessage(),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
     }
 
@@ -773,7 +820,12 @@ class ApplicationformsController extends AppController
     {
         $ids = array_values(array_unique($ids));
         if ($ids === []) {
-            return $this->workflowResponse(false, __('Sélectionnez au moins une demande.'), ['ids' => []], 422);
+            return $this->workflowResponse(
+                false,
+                __('Sélectionnez au moins une demande.'),
+                ['ids' => []],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
 
         $policyAction = $archive ? 'archive' : 'restore';
@@ -786,7 +838,7 @@ class ApplicationformsController extends AppController
             $service = new ApplicationformArchivalService();
             $count = $archive ? $service->archive($ids) : $service->restore($ids);
         } catch (RuntimeException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 409);
+            return $this->workflowResponse(false, $exception->getMessage(), [], HttpStatusCode::HTTP_CONFLICT);
         }
 
         $message = $archive
@@ -886,7 +938,7 @@ class ApplicationformsController extends AppController
                 $deleted,
             );
         } catch (RuntimeException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 409);
+            return $this->workflowResponse(false, $exception->getMessage(), [], HttpStatusCode::HTTP_CONFLICT);
         }
     }
 
@@ -978,7 +1030,12 @@ class ApplicationformsController extends AppController
                 },
             ]);
         } catch (UnprocessableContentException $exception) {
-            return $this->workflowResponse(false, $exception->getMessage(), [], 422);
+            return $this->workflowResponse(
+                false,
+                $exception->getMessage(),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
 
         // 3. Pagination native

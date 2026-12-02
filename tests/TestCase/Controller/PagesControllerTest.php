@@ -16,6 +16,7 @@ declare(strict_types=1);
  */
 namespace App\Test\TestCase\Controller;
 
+use App\Http\HttpStatusCode;
 use Cake\Core\Configure;
 use Cake\TestSuite\Constraint\Response\StatusCode;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -64,7 +65,7 @@ class PagesControllerTest extends TestCase
     {
         $this->post('/pages/home', ['hello' => 'world']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertResponseContains('CSRF');
     }
 
@@ -78,7 +79,7 @@ class PagesControllerTest extends TestCase
         $this->enableCsrfToken();
         $this->post('/pages/home', ['hello' => 'world']);
 
-        $this->assertThat(403, $this->logicalNot(new StatusCode($this->_response)));
+        $this->assertThat(HttpStatusCode::HTTP_FORBIDDEN, $this->logicalNot(new StatusCode($this->_response)));
         $this->assertResponseNotContains('CSRF');
     }
 }

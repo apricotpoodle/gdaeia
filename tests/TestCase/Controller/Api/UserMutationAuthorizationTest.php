@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -132,7 +133,7 @@ final class UserMutationAuthorizationTest extends TestCase
 
         $this->post('/users/edit/30', ['firstname' => 'Modification interdite']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLEditionApiDirecteRefuseUneCibleVisibleNonGerable(): void
@@ -143,7 +144,7 @@ final class UserMutationAuthorizationTest extends TestCase
 
         $this->post('/api/users/edit/30.json', ['firstname' => 'Modification interdite']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLaMutationApiDeMasseRefuseUneCibleVisibleNonGerable(): void
@@ -157,7 +158,7 @@ final class UserMutationAuthorizationTest extends TestCase
             'department_ids' => [2],
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLEditionApiRefuseUneAffectationDepartementaleHorsPerimetre(): void
@@ -172,7 +173,7 @@ final class UserMutationAuthorizationTest extends TestCase
             ],
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             [2, 4],
             $this->getTableLocator()->get('UserDepartments')->find()
@@ -198,7 +199,7 @@ final class UserMutationAuthorizationTest extends TestCase
             'association_mode' => 'replace',
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             [2, 4],
             $this->getTableLocator()->get('UserDepartments')->find()
@@ -246,28 +247,28 @@ final class UserMutationAuthorizationTest extends TestCase
                     'role_id' => User::ROLE_DEMANDEUR,
                     'user_departments' => [['department_id' => 2]],
                 ]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
                 $this->post('/api/users/edit/2.json', ['user_departments' => []]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
                 $this->post('/api/users/bulk-departments.json', [
                     'user_ids' => [31],
                     'department_ids' => [2],
                 ]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
                 $this->post('/api/users/assign-bulk-departments.json', [
                     'user_id' => 31,
                     'department_ids' => [2],
                 ]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
                 $this->post('/api/users/unassign-bulk-departments.json', [
                     'user_id' => 31,
                     'department_ids' => [2],
                 ]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
             },
         );
     }
@@ -288,10 +289,10 @@ final class UserMutationAuthorizationTest extends TestCase
                     'role_id' => User::ROLE_DEMANDEUR,
                     'user_departments' => [['department_id' => 2]],
                 ]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
                 $this->post('/users/edit/2', ['user_departments' => []]);
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
             },
         );
     }
@@ -339,7 +340,7 @@ final class UserMutationAuthorizationTest extends TestCase
                     'user_departments' => [['id' => $associationId, 'department_id' => 4]],
                 ]);
 
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
             },
         );
     }
@@ -359,7 +360,7 @@ final class UserMutationAuthorizationTest extends TestCase
                     'user_departments' => [['id' => $associationId, 'department_id' => 4]],
                 ]);
 
-                $this->assertResponseCode(403);
+                $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
             },
         );
     }
@@ -375,7 +376,7 @@ final class UserMutationAuthorizationTest extends TestCase
             'user_departments' => [['id' => $associationId, 'department_id' => 4]],
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             [2, 3],
             $this->getTableLocator()->get('UserDepartments')->find()
@@ -402,7 +403,7 @@ final class UserMutationAuthorizationTest extends TestCase
                 'role_id' => User::ROLE_DEMANDEUR,
             ]);
 
-            $this->assertResponseCode(403);
+            $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         });
     }
 
@@ -443,7 +444,7 @@ final class UserMutationAuthorizationTest extends TestCase
 
         $this->post('/api/users/edit/2.json', ['role_id' => User::ROLE_ADMIN]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLaMutationApiRefuseLActivationSuperuserPourUnAdministrateurLocal(): void
@@ -454,7 +455,7 @@ final class UserMutationAuthorizationTest extends TestCase
 
         $this->post('/api/users/edit/2.json', ['issuperuser' => true]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLaMutationApiAutoriseLeRoleAdminPourUnSuperuser(): void

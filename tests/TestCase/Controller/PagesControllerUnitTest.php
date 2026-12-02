@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Controller\PagesController;
+use App\Http\HttpStatusCode;
 use Authorization\AuthorizationServiceInterface;
 use Cake\Core\Configure;
 use Cake\Http\Exception\ForbiddenException;
@@ -27,7 +28,7 @@ class PagesControllerUnitTest extends TestCase
     {
         $response = $this->controller()->display();
 
-        $this->assertSame(302, $response->getStatusCode());
+        $this->assertSame(HttpStatusCode::HTTP_FOUND, $response->getStatusCode());
         $this->assertSame(
             '/',
             parse_url($response->getHeaderLine('Location'), PHP_URL_PATH),

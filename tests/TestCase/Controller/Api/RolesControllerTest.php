@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -25,7 +26,7 @@ class RolesControllerTest extends TestCase
     {
         $this->get('/api/roles.json');
 
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNAUTHORIZED);
         $this->assertResponseContains('Votre session a expiré. Veuillez vous reconnecter.');
     }
 
@@ -75,7 +76,7 @@ class RolesControllerTest extends TestCase
         $this->getTableLocator()->get('Roles')->updateAll(['deleted' => null], ['id' => 1]);
 
         $this->put('/api/roles/1.json', ['base' => false, 'name' => 'Modification interdite']);
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"errors":');
         $this->assertTrue($this->getTableLocator()->get('Roles')->get(1)->base);
 
@@ -86,7 +87,7 @@ class RolesControllerTest extends TestCase
         $this->put('/api/roles/1.json', ['base' => true]);
         $this->assertResponseOk();
         $this->delete('/api/roles/1.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLeFormulaireWebDuRoleSocleConserveSeulementBaseModifiable(): void
@@ -115,7 +116,7 @@ class RolesControllerTest extends TestCase
             'code' => 'SOCLEFORGE', 'name' => 'Socle forgé', 'sort' => 'socle', 'base' => true,
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             0,
             $this->getTableLocator()->get('Roles')->find()->where(['code' => 'SOCLEFORGE'])->count(),
@@ -166,7 +167,7 @@ class RolesControllerTest extends TestCase
 
         $this->post('/api/roles.json', ['code' => '', 'name' => 'Nouveau rôle', 'sort' => 'nouveau']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('Champ « Code » :');
         $this->assertResponseContains('"field":"code","label":"Code","reason":');
     }

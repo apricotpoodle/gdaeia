@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -24,7 +25,7 @@ class CommentsControllerTest extends TestCase
     {
         $this->get('/api/comments.json');
 
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNAUTHORIZED);
         $this->assertResponseContains('Votre session a expiré. Veuillez vous reconnecter.');
     }
 
@@ -43,7 +44,7 @@ class CommentsControllerTest extends TestCase
         $this->enableCsrfToken();
         $this->delete('/api/comments/1.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertResponseContains('"success":false');
     }
 
@@ -54,7 +55,7 @@ class CommentsControllerTest extends TestCase
 
         $this->post('/api/comments/edit/1.json', ['content' => 'Modification refusée']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertResponseContains('"success":false');
         $this->assertSame('Commentaire protege', $this->getTableLocator()->get('Comments')->get(1)->content);
     }
@@ -66,7 +67,7 @@ class CommentsControllerTest extends TestCase
 
         $this->post('/api/comments/add.json', ['model' => 'Applicationforms', 'foreign_key' => 1, 'content' => '']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('Champ « Contenu » :');
         $this->assertResponseContains('"field":"content","label":"Contenu","reason":');
     }
@@ -78,7 +79,7 @@ class CommentsControllerTest extends TestCase
 
         $this->post('/api/comments/edit/1.json', ['content' => '']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"message":"Champ « Contenu » :');
         $this->assertResponseContains('"field":"content","label":"Contenu","reason":');
     }

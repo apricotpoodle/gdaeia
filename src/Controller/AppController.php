@@ -17,6 +17,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Http\HttpStatusCode;
 use App\Service\Security\FieldAuthorizationService;
 use App\Service\ValidationErrorPresenter;
 use Authorization\IdentityInterface;
@@ -89,7 +90,7 @@ class AppController extends Controller
     protected function validationErrorResponse(EntityInterface $entity, string $resource): Response
     {
         if ($entity->getErrors() === []) {
-            return $this->response->withType('application/json')->withStatus(500)
+            return $this->response->withType('application/json')->withStatus(HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR)
                 ->withStringBody((string)json_encode([
                     'success' => false,
                     'message' => __('Impossible d’enregistrer les données. Veuillez réessayer.'),
@@ -98,7 +99,7 @@ class AppController extends Controller
 
         $presentation = (new ValidationErrorPresenter())->present($entity, $resource);
 
-        return $this->response->withType('application/json')->withStatus(422)
+        return $this->response->withType('application/json')->withStatus(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY)
             ->withStringBody((string)json_encode([
                 'success' => false,
                 'message' => $presentation['summary'],

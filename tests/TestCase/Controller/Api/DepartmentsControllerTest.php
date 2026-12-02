@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -37,11 +38,11 @@ final class DepartmentsControllerTest extends TestCase
         ])]);
 
         $this->get('/departments');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertHeaderContains('Content-Type', 'text/html');
 
         $this->get('/api/departments/tree.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testUnSuperAdministrateurChargeLesRacinesEtLaPage(): void
@@ -248,7 +249,7 @@ final class DepartmentsControllerTest extends TestCase
             'name' => 'Nouveau département',
             'sort' => 'Nouveau département',
         ]);
-        $this->assertResponseCode(200);
+        $this->assertResponseCode(HttpStatusCode::HTTP_OK);
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         $id = (int)($payload['id'] ?? 0);
         $this->assertGreaterThan(0, $id);
@@ -284,7 +285,7 @@ final class DepartmentsControllerTest extends TestCase
             'manager_ids' => [1],
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         $this->assertFalse($payload['success']);
         $this->assertArrayHasKey('errors', $payload);
@@ -304,7 +305,7 @@ final class DepartmentsControllerTest extends TestCase
 
         $this->post('/api/departments/2.json', ['base' => true, 'id' => 999]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         $this->assertFalse($payload['success']);
         $this->assertContains('id', array_column($payload['errors'], 'field'));
@@ -342,7 +343,7 @@ final class DepartmentsControllerTest extends TestCase
 
         $this->post('/api/departments/2.json', ['name' => 'Nom forgé']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame('Service de test', $this->getTableLocator()->get('Departments')->get(2)->get('name'));
 
         $this->post('/api/departments/add.json', [
@@ -351,7 +352,7 @@ final class DepartmentsControllerTest extends TestCase
             'sort' => 'Création interdite',
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(2, $this->getTableLocator()->get('Departments')->find()->count());
     }
 
@@ -377,7 +378,7 @@ final class DepartmentsControllerTest extends TestCase
         $this->enableCsrfToken();
         $this->post('/departments/edit/2', ['name' => 'Modification web interdite']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame('Service de test', $this->getTableLocator()->get('Departments')->get(2)->get('name'));
     }
 
@@ -394,7 +395,7 @@ final class DepartmentsControllerTest extends TestCase
 
         $this->post('/api/departments/2.json', ['name' => 'Modification interdite']);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame('Service de test', $this->getTableLocator()->get('Departments')->get(2)->get('name'));
     }
 
@@ -409,7 +410,7 @@ final class DepartmentsControllerTest extends TestCase
             'cleanup' => ['users', 'validationsequences'],
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Vérifie que le superadministrateur confirme et exécute le nettoyage sélectionné. */
@@ -577,7 +578,7 @@ final class DepartmentsControllerTest extends TestCase
         $managers = $this->getTableLocator()->get('DepartmentManagers');
 
         $this->post('/api/departments/2/managers/3/add.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(0, $managers->find()->where([
             'department_id' => 2,
             'user_id' => 3,
@@ -589,7 +590,7 @@ final class DepartmentsControllerTest extends TestCase
         ]));
         $this->post('/api/departments/2/managers/3/remove.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(1, $managers->find()->where([
             'department_id' => 2,
             'user_id' => 3,
@@ -721,7 +722,7 @@ final class DepartmentsControllerTest extends TestCase
 
         $this->post('/api/departments/2/managers/3/remove.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertHeaderContains('Content-Type', 'application/json');
         $payload = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertFalse($payload['success']);
@@ -800,7 +801,7 @@ final class DepartmentsControllerTest extends TestCase
 
         $this->post('/api/departments/1/cgrs/1/add.json');
 
-        $this->assertResponseCode(409);
+        $this->assertResponseCode(HttpStatusCode::HTTP_CONFLICT);
         $this->assertSame(0, $this->getTableLocator()->get('DepartmentCgrCodes')->find()
             ->where(['department_id' => 1, 'cgr_code_id' => 1])->count());
 

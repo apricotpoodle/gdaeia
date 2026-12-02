@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Role;
 use App\Model\Entity\User;
 use App\Service\DataGrid\TabulatorAdapter;
@@ -143,10 +144,12 @@ class RolesController extends AppController
     /** @param array<string, mixed> $errors @return \Cake\Http\Response */
     private function jsonError(string $message, array $errors = []): Response
     {
-        return $this->response->withType('application/json')->withStatus(400)->withStringBody((string)json_encode([
-            'success' => false,
-            'message' => $message,
-            'errors' => $errors,
-        ]));
+        return $this->response->withType('application/json')
+            ->withStatus(HttpStatusCode::HTTP_BAD_REQUEST)
+            ->withStringBody((string)json_encode([
+                'success' => false,
+                'message' => $message,
+                'errors' => $errors,
+            ]));
     }
 }

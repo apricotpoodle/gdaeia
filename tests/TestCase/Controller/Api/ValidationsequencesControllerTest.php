@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -70,7 +71,7 @@ class ValidationsequencesControllerTest extends TestCase
             'sequence' => 3,
         ]);
 
-        $this->assertResponseCode(400);
+        $this->assertResponseCode(HttpStatusCode::HTTP_BAD_REQUEST);
         $this->assertHeaderContains('Content-Type', 'application/json');
         $this->assertResponseContains('Chaque département doit disposer d’une séquence continue');
         $this->assertSame(2, $sequences->find()->where(['role_id' => 2, 'sequence' => 1])->count());
@@ -94,7 +95,7 @@ class ValidationsequencesControllerTest extends TestCase
             'role_id' => 1,
         ]);
 
-        $this->assertResponseCode(400);
+        $this->assertResponseCode(HttpStatusCode::HTTP_BAD_REQUEST);
         $this->assertSame(2, $sequences->find()->where(['role_id' => 1, 'sequence' => 1])->count());
 
         $this->post('/api/validationsequences/unassign-role.json', [
@@ -122,7 +123,7 @@ class ValidationsequencesControllerTest extends TestCase
 
         $this->get('/validationsequences');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLaDesactivationConserveUneSequenceReferenceeParUneEtape(): void
@@ -216,7 +217,7 @@ class ValidationsequencesControllerTest extends TestCase
             'department_ids' => [1], 'role_id' => 1, 'sequence' => 1, 'reminder_delay_hours' => 24,
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $after = $connection->execute('SELECT * FROM validationsequences ORDER BY id')->fetchAll('assoc');
         $this->assertSame($before, $after);
     }

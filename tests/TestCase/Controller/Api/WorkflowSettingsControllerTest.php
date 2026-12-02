@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -32,13 +33,13 @@ class WorkflowSettingsControllerTest extends TestCase
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => false, 'role_id' => 1])]);
 
         $this->get('/workflow-settings');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
         $this->get('/api/workflow-settings/comment-templates.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
         $this->get('/api/workflow-settings/duplicate-reset-fields.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testUnSuperAdministrateurConfigureLeDelaiEtLesCommentairesDepuisLaNouvelleApi(): void
@@ -140,7 +141,7 @@ class WorkflowSettingsControllerTest extends TestCase
 
         $this->post('/api/workflow-settings/comment-requirements.json', ['refuser' => true]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             '0',
             $settings->find()->where(['name' => 'validation.comment_required.reject'])->firstOrFail()->value,
@@ -218,7 +219,7 @@ class WorkflowSettingsControllerTest extends TestCase
             'decision' => 'invalide', 'label' => '', 'content' => '', 'position' => -1, 'active' => true,
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('Champ « Décision » :');
         $this->assertResponseContains('"field":"decision","label":"Décision","reason":');
@@ -239,7 +240,7 @@ class WorkflowSettingsControllerTest extends TestCase
 
         $this->post('/api/workflow-settings/comment-templates/' . $template->id . '.json', ['label' => '']);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"message":"Champ « Libellé » :');
         $this->assertResponseContains('"field":"label","label":"Libellé","reason":');
     }
@@ -269,7 +270,7 @@ class WorkflowSettingsControllerTest extends TestCase
 
         foreach ([[], ['jobtitle'], ['user_id']] as $fields) {
             $this->post('/api/workflow-settings/duplicate-reset-fields.json', ['fields' => $fields]);
-            $this->assertResponseCode(422);
+            $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
             $this->assertResponseContains('"success":false');
             $this->assertResponseContains('"errors":{"fields"');
         }
@@ -306,7 +307,7 @@ class WorkflowSettingsControllerTest extends TestCase
         ];
         foreach ($mutations as [$url, $payload]) {
             $this->post($url, $payload);
-            $this->assertResponseCode(403);
+            $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         }
         $after = $connection->execute('SELECT * FROM workflow_settings ORDER BY id')->fetchAll('assoc');
         $this->assertSame($before, $after);
@@ -321,11 +322,11 @@ class WorkflowSettingsControllerTest extends TestCase
         $this->configRequest(['headers' => ['Accept' => 'application/json']]);
 
         $this->get('/api/workflow-settings/duplicate-reset-fields.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->post('/api/workflow-settings/duplicate-reset-fields.json', [
             'fields' => ['hr_description'],
         ]);
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             0,
             $this->getTableLocator()->get('WorkflowSettings')->find()
@@ -341,7 +342,7 @@ class WorkflowSettingsControllerTest extends TestCase
         $this->grant('update');
         $this->session(['Auth' => new User(['id' => 1, 'role_id' => 1])]);
         $this->get('/api/workflow-settings/default-due-hours.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testUnePermissionGeneriqueNePermetPasDeModifierLeCoefficientK(): void
@@ -357,7 +358,7 @@ class WorkflowSettingsControllerTest extends TestCase
 
         $this->post('/api/workflow-settings/k-coefficient.json', ['k_coefficient' => 18.25]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             0,
             $this->getTableLocator()->get('WorkflowSettings')->find()

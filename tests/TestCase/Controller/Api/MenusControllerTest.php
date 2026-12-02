@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -29,7 +30,7 @@ class MenusControllerTest extends TestCase
     {
         $this->get('/api/menus/grid.json');
 
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNAUTHORIZED);
         $this->assertResponseContains('Votre session a expiré. Veuillez vous reconnecter.');
     }
 
@@ -113,7 +114,7 @@ class MenusControllerTest extends TestCase
 
         $this->get('/api/menus/grid.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Vérifie le repli et le message de refus de l'administration Web. */

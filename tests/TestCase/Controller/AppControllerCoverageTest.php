@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\FieldDefinition;
 use Authorization\AuthorizationServiceInterface;
 use Cake\Datasource\EntityInterface;
@@ -41,7 +42,7 @@ class AppControllerCoverageTest extends TestCase
 
         $response = $controller->validationErrors(new Entity(), 'Users');
 
-        $this->assertSame(500, $response->getStatusCode());
+        $this->assertSame(HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR, $response->getStatusCode());
         $this->assertStringContainsString('Impossible d’enregistrer les données', (string)$response->getBody());
     }
 
@@ -69,7 +70,7 @@ class AppControllerCoverageTest extends TestCase
         $response = $controller->validationErrors($entity, 'Applicationforms');
         $payload = json_decode((string)$response->getBody(), true, flags: JSON_THROW_ON_ERROR);
 
-        $this->assertSame(422, $response->getStatusCode());
+        $this->assertSame(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
         $this->assertSame('Intitulé du poste', $payload['errors'][0]['label']);
     }
 

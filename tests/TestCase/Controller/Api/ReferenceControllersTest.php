@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -85,7 +86,7 @@ class ReferenceControllersTest extends TestCase
             'sort' => 'socle',
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertResponseContains('"errors":');
         $reference = $this->getTableLocator()->get('Contracttypes')->get(1);
@@ -101,7 +102,7 @@ class ReferenceControllersTest extends TestCase
 
         $this->put('/api/contracttypes/1.json', ['base' => false, 'id' => 999]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"errors":');
         $this->assertTrue($table->get(1)->base);
     }
@@ -131,7 +132,7 @@ class ReferenceControllersTest extends TestCase
             $this->assertTrue($table->get($reference->id)->base, $alias);
 
             $this->delete('/api/' . $slug . '/' . $reference->id . '.json');
-            $this->assertResponseCode(403);
+            $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         }
     }
 
@@ -158,7 +159,7 @@ class ReferenceControllersTest extends TestCase
         $this->session(['Auth' => new User(['id' => 2, 'issuperuser' => false, 'role_id' => 1])]);
         $this->get('/api/contracttypes.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testUnUtilisateurStandardNePeutPasCreerUneReferenceSocleParPost(): void
@@ -169,7 +170,7 @@ class ReferenceControllersTest extends TestCase
             'code' => 'SOCLEFORGE', 'name' => 'Socle forgé', 'sort' => 'socle', 'base' => true,
         ]);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(
             0,
             $this->getTableLocator()->get('Contracttypes')->find()->where(['code' => 'SOCLEFORGE'])->count(),

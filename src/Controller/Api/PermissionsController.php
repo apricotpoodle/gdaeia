@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\Permission;
 use App\Model\Entity\Role;
 use App\Model\Entity\RolePermission;
@@ -192,10 +193,12 @@ final class PermissionsController extends AppController
     /** Construit une réponse JSON d’erreur de validation. */
     private function jsonError(string $message): Response
     {
-        return $this->response->withType('application/json')->withStatus(422)->withStringBody((string)json_encode([
-            'success' => false,
-            'message' => $message,
-            'errors' => [],
-        ]));
+        return $this->response->withType('application/json')
+            ->withStatus(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY)
+            ->withStringBody((string)json_encode([
+                'success' => false,
+                'message' => $message,
+                'errors' => [],
+            ]));
     }
 }

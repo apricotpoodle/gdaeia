@@ -88,6 +88,7 @@ Ce répertoire centralise les décisions d'architecture (ADR) structurant l'appl
 | **ADR 0077** | Suivi idempotent des expéditions de notifications | **Proposé** | [`0077-suivi-idempotent-expeditions.md`](./0077-suivi-idempotent-expeditions.md) |
 | **ADR 0078** | Paramétrer les champs réinitialisés à la duplication | **Proposé** | [`0078-parametrer-champs-reinitialises-duplication.md`](./0078-parametrer-champs-reinitialises-duplication.md) |
 | **ADR 0079** | Export PDF groupé des Applicationforms | **Proposé** | [`0079-export-pdf-groupe-applicationforms.md`](./0079-export-pdf-groupe-applicationforms.md) |
+| **ADR 0080** | Centraliser les statuts HTTP | **Proposé** | [`0080-centraliser-statuts-http.md`](./0080-centraliser-statuts-http.md) |
 
 ---
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api;
 
 use App\Controller\AppController;
+use App\Http\HttpStatusCode;
 use App\Model\Entity\ValidationCommentTemplate;
 use App\Model\Entity\WorkflowSetting;
 use App\Model\Table\ValidationCommentTemplatesTable;
@@ -119,11 +120,19 @@ class WorkflowSettingsController extends AppController
         $data = $this->authorizedRequestData('WorkflowSettings', $requestData);
         $submittedFields = array_values(array_intersect(array_keys($requestData), array_keys($names)));
         if ($submittedFields === []) {
-            return $this->jsonError(__('Au moins une obligation de commentaire doit être fournie.'), [], 422);
+            return $this->jsonError(
+                __('Au moins une obligation de commentaire doit être fournie.'),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
         foreach ($submittedFields as $field) {
             if (!array_key_exists($field, $data)) {
-                return $this->jsonError(__('Vous n’êtes pas autorisé à modifier ce réglage.'), [], 403);
+                return $this->jsonError(
+                    __('Vous n’êtes pas autorisé à modifier ce réglage.'),
+                    [],
+                    HttpStatusCode::HTTP_FORBIDDEN,
+                );
             }
         }
         $requirements = [
@@ -167,7 +176,11 @@ class WorkflowSettingsController extends AppController
 
         $value = str_replace(',', '.', trim((string)$this->request->getData('k_coefficient')));
         if (!is_numeric($value) || (float)$value <= 0) {
-            return $this->jsonError(__('Le coefficient k doit être un nombre strictement positif.'), [], 422);
+            return $this->jsonError(
+                __('Le coefficient k doit être un nombre strictement positif.'),
+                [],
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
         $setting ??= $settings->newEntity(['name' => $name]);
         $setting->set('value', number_format((float)$value, 4, '.', ''));
@@ -204,7 +217,11 @@ class WorkflowSettingsController extends AppController
         $submittedFields = $this->request->getData('fields');
         $errors = ApplicationformDuplicationSettings::validateResetFields($submittedFields);
         if ($errors !== []) {
-            return $this->jsonError(__('Impossible d’enregistrer cette sélection.'), $errors, 422);
+            return $this->jsonError(
+                __('Impossible d’enregistrer cette sélection.'),
+                $errors,
+                HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+            );
         }
 
         /** @var array<string> $submittedFields */
@@ -343,8 +360,11 @@ class WorkflowSettingsController extends AppController
     }
 
     /** @param array<string, mixed> $errors Erreurs détaillées. @param int $status Code HTTP. @return \Cake\Http\Response Réponse JSON. */
-    private function jsonError(string $message, array $errors = [], int $status = 400): Response
-    {
+    private function jsonError(
+        string $message,
+        array $errors = [],
+        int $status = HttpStatusCode::HTTP_BAD_REQUEST,
+    ): Response {
         return $this->response->withType('application/json')->withStatus($status)
             ->withStringBody((string)json_encode([
                 'success' => false,

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -57,7 +58,7 @@ final class PermissionsControllerTest extends TestCase
 
         $this->get('/api/permissions.json' . $query);
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** @return array<string, array{string}> */
@@ -228,7 +229,7 @@ final class PermissionsControllerTest extends TestCase
 
         $this->get('/api/permissions.json' . $query);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         self::assertFalse($payload['success']);
         self::assertNotEmpty($payload['message']);
@@ -284,7 +285,7 @@ final class PermissionsControllerTest extends TestCase
 
         $this->get('/permissions');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLeSuperAdministrateurPeutAttribuerUnPerimetreAdmissible(): void

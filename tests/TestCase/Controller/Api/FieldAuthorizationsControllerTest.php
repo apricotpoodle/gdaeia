@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\FieldAuthorization;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -70,7 +71,7 @@ class FieldAuthorizationsControllerTest extends TestCase
     {
         $this->get('/api/field-authorizations.json');
 
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNAUTHORIZED);
         $this->assertResponseContains('Votre session a expiré. Veuillez vous reconnecter.');
     }
 
@@ -144,7 +145,7 @@ class FieldAuthorizationsControllerTest extends TestCase
         $this->session(['Auth' => new User(['id' => 2, 'issuperuser' => false, 'role_id' => 2])]);
         $this->get('/api/field-authorizations.json');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLeFormulaireWebEstReserveAuSuperAdministrateur(): void
@@ -195,7 +196,7 @@ class FieldAuthorizationsControllerTest extends TestCase
 
         $this->get('/field-authorizations/add');
 
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testLApiPresenteLesErreursDeValidationDUneAutorisation(): void
@@ -210,7 +211,7 @@ class FieldAuthorizationsControllerTest extends TestCase
             'access_level' => 'EDIT',
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('Champ « Ressource » :');
         $this->assertResponseContains('"field":"resource","label":"Ressource","reason":');
     }
@@ -257,7 +258,7 @@ class FieldAuthorizationsControllerTest extends TestCase
             'access_level' => 'ADMIN',
         ]);
 
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('Le niveau d’accès est invalide.');
     }
 
@@ -353,7 +354,7 @@ class FieldAuthorizationsControllerTest extends TestCase
                 'access_level' => 'VIEW',
             ]);
 
-            $this->assertResponseCode(422);
+            $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
             $this->assertSame($initialRows, $this->authorizationRowsSnapshot());
         }
 
@@ -362,7 +363,7 @@ class FieldAuthorizationsControllerTest extends TestCase
                 'access_level' => 'VIEW',
             ]);
 
-            $this->assertResponseCode(422);
+            $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
             $this->assertSame($initialRows, $this->authorizationRowsSnapshot());
         }
     }

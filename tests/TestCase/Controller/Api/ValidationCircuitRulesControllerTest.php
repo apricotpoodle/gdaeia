@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api;
 
+use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -41,9 +42,9 @@ final class ValidationCircuitRulesControllerTest extends TestCase
     public function testUnAdministrateurSansHabilitationNePeutPasLireLesRegles(): void
     {
         $this->get('/api/validation-circuit-rules.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->get('/validation-circuit-rules');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testUneHabilitationEtUnRattachementSontTousDeuxNecessaires(): void
@@ -51,7 +52,7 @@ final class ValidationCircuitRulesControllerTest extends TestCase
         $this->grant(1);
         $this->getTableLocator()->get('UserDepartments')->deleteAll(['user_id' => 1, 'department_id' => 1]);
         $this->get('/api/validation-circuit-rules.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
         $this->getTableLocator()->get('UserDepartments')->getConnection()->insert(
             'user_departments',
@@ -69,7 +70,7 @@ final class ValidationCircuitRulesControllerTest extends TestCase
     {
         $this->grant(1);
         $this->post('/api/validation-circuit-rules/add.json', $this->ruleData([1, 2]));
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(0, $this->getTableLocator()->get('ValidationCircuitRules')->find()->count());
     }
 
@@ -81,7 +82,7 @@ final class ValidationCircuitRulesControllerTest extends TestCase
         $this->assertResponseOk();
 
         $this->post('/api/validation-circuit-rules/add.json', $this->ruleData([1, 2]));
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertResponseContains('"success":false');
         $this->assertSame(1, $this->getTableLocator()->get('ValidationCircuitRules')->find()->count());
     }
@@ -99,7 +100,7 @@ final class ValidationCircuitRulesControllerTest extends TestCase
         $this->post('/api/validation-circuit-rules/' . $rule->get('id') . '.json', ['final_role_id' => 1]);
         $this->assertResponseOk();
         $this->post('/api/validation-circuit-rules/' . $rule->get('id') . '.json', ['department_id' => 1]);
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->assertSame(2, (int)$table->get($rule->get('id'))->get('department_id'));
 
         $this->get('/api/validation-circuit-rules.json?size=1');
@@ -116,9 +117,9 @@ final class ValidationCircuitRulesControllerTest extends TestCase
     {
         $this->grant(1);
         $this->post('/api/validation-circuit-rules/managers/assign.json', ['department_ids' => [2], 'role_id' => 1]);
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->get('/api/validation-circuit-rules/managers.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
 
         $this->login(true);
         $this->get('/validation-circuit-rules');
@@ -186,7 +187,7 @@ final class ValidationCircuitRulesControllerTest extends TestCase
         $payload = json_decode((string)$this->_response->getBody(), true);
         $this->assertNotEmpty($payload['data'][0]['issues']);
         $this->post('/api/validation-circuit-rules/add.json', $this->ruleData([2]));
-        $this->assertResponseCode(422);
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
         $this->assertSame(0, $this->getTableLocator()->get('ValidationCircuitRules')->find()->count());
     }
 
@@ -235,11 +236,11 @@ final class ValidationCircuitRulesControllerTest extends TestCase
             'AuthImpersonate' => new User(['id' => 1, 'role_id' => 1, 'issuperuser' => true]),
         ]);
         $this->get('/api/validation-circuit-rules.json');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->get('/validation-circuit-rules');
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
         $this->post('/api/validation-circuit-rules/managers/assign.json', ['department_ids' => [2], 'role_id' => 2]);
-        $this->assertResponseCode(403);
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     public function testUnRoleNonAdministrateurDesignePeutGererSonDepartement(): void

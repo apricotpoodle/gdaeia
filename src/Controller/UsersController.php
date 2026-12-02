@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Http\HttpStatusCode;
 use App\Log\EmailLoggerTrait;
 use App\Mailer\UserMailer;
 use App\Model\Entity\User;
@@ -410,7 +411,7 @@ class UsersController extends AppController
         if ($this->request->is('ajax') || $this->request->accepts('application/json')) {
             return $this->response
                 ->withType('application/json')
-                ->withStatus($success ? 200 : 400)
+                ->withStatus($success ? HttpStatusCode::HTTP_OK : HttpStatusCode::HTTP_BAD_REQUEST)
                 ->withStringBody((string)json_encode([
                     'success' => $success,
                     'message' => $message,
