@@ -18,5 +18,7 @@ final class PermissionPolicyTest extends TestCase
 
         self::assertFalse($policy->canIndex(new User(['issuperuser' => false]), $permission));
         self::assertTrue($policy->canIndex(new User(['issuperuser' => true]), $permission));
+        self::assertFalse($policy->canManage(new User(['issuperuser' => false]), $permission));
+        self::assertTrue($policy->canManage(new User(['issuperuser' => true]), $permission));
     }
 }

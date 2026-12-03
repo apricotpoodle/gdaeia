@@ -7,6 +7,9 @@ use App\Model\Entity\User;
 use App\Policy\UserPolicy;
 use App\Service\Security\PermissionResolver;
 use Authorization\IdentityInterface;
+use Cake\ORM\Query\SelectQuery;
+use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
 use Cake\TestSuite\TestCase;
 
 class UserPolicyTest extends TestCase
@@ -93,6 +96,15 @@ class UserPolicyTest extends TestCase
         $target = new User(['id' => 2, 'deleted' => null]);
 
         $this->assertTrue($this->policy->canAssociate($administrator, $target));
+    }
+
+    public function testLAssociationRefuseLesIdentitesInvalidesEtLesUtilisateursDesactives(): void
+    {
+        $administrator = new User(['id' => 1, 'role_id' => User::ROLE_ADMIN]);
+        $inactiveUser = new User(['deleted' => '2026-11-20 10:00:00']);
+
+        $this->assertFalse($this->policy->canAssociate($this->identity([]), new User()));
+        $this->assertFalse($this->policy->canAssociate($administrator, $inactiveUser));
     }
 
     public function testLeRoleFonctionnelEstAttribuableSurUneCreationLocale(): void
@@ -182,6 +194,43 @@ class UserPolicyTest extends TestCase
         ));
     }
 
+    public function testLeChangementDeRoleRefuseUneIdentiteInvalideEtUneCibleSansIdentifiant(): void
+    {
+        $administrator = new User(['id' => 1, 'role_id' => User::ROLE_ADMIN]);
+        $target = new User(['role_id' => User::ROLE_DEMANDEUR]);
+        $target->setNew(false);
+
+        $this->assertFalse($this->policy->canChangeRole($this->identity([]), $target));
+        $this->assertFalse($this->policy->canChangeRole($administrator, $target));
+    }
+
+    public function testLeChangementDeRoleExigeUneCibleManageableDansLePerimetre(): void
+    {
+        $locator = TableRegistry::getTableLocator();
+        $originalUsers = $locator->get('Users');
+        $query = $this->createMock(SelectQuery::class);
+        $query->method('where')->willReturnSelf();
+        $query->expects($this->exactly(2))
+            ->method('count')
+            ->willReturnOnConsecutiveCalls(1, 0);
+        $users = $this->createMock(Table::class);
+        $users->expects($this->exactly(2))->method('find')->willReturn($query);
+        $locator->set('Users', $users);
+
+        try {
+            $administrator = new User(['id' => 1, 'role_id' => User::ROLE_ADMIN]);
+            $manageable = new User(['id' => 2, 'role_id' => User::ROLE_DEMANDEUR]);
+            $manageable->setNew(false);
+            $outsideScope = new User(['id' => 3, 'role_id' => User::ROLE_DEMANDEUR]);
+            $outsideScope->setNew(false);
+
+            $this->assertTrue($this->policy->canChangeRole($administrator, $manageable));
+            $this->assertFalse($this->policy->canChangeRole($administrator, $outsideScope));
+        } finally {
+            $locator->set('Users', $originalUsers);
+        }
+    }
+
     public function testLAssociationDeDepartementsExigeLePerimetreAssigneEtLeRoleAdmin(): void
     {
         $administrator = new User(['role_id' => User::ROLE_ADMIN]);
@@ -222,5 +271,14 @@ class UserPolicyTest extends TestCase
             'id' => 1,
             'issuperuser' => true,
         ]), $target));
+    }
+
+    /** @param User|array<never, never> $user */
+    private function identity(User|array $user): IdentityInterface
+    {
+        $identity = $this->createStub(IdentityInterface::class);
+        $identity->method('getOriginalData')->willReturn($user);
+
+        return $identity;
     }
 }

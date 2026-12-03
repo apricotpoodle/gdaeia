@@ -6,6 +6,7 @@ namespace App\Test\TestCase\Policy;
 use App\Model\Entity\Applicationform;
 use App\Model\Entity\User;
 use App\Policy\ApplicationformPolicy;
+use App\Service\Security\PermissionResolver;
 use Authorization\IdentityInterface;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
@@ -254,6 +255,73 @@ class ApplicationformPolicyTest extends TestCase
         $owner = $this->identity(new User(['id' => 2, 'role_id' => User::ROLE_DEMANDEUR]));
         $this->assertFalse($this->policy->canEdit($owner, $applicationform));
         $this->assertIsBool($this->policy->canResetValidation($validator, $applicationform));
+    }
+
+    public function testLaVisibiliteHistoriqueRefuseUneIdentiteQuiDevientInvalide(): void
+    {
+        $identity = $this->createStub(IdentityInterface::class);
+        $identity->method('getOriginalData')->willReturnOnConsecutiveCalls(
+            new User(['id' => 10, 'role_id' => User::ROLE_DEMANDEUR]),
+            [],
+        );
+        $policy = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.launch_validation' => [PermissionResolver::SCOPE_UNSCOPED],
+        ]));
+
+        self::assertFalse($policy->canLaunchValidation($identity, new Applicationform(['user_id' => 11])));
+    }
+
+    public function testLEditionRefuseUneDemandeQuiNestPasLisible(): void
+    {
+        $policy = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.update' => [PermissionResolver::SCOPE_SELF],
+        ]));
+        $owner = $this->identity(new User(['id' => 10, 'role_id' => User::ROLE_DEMANDEUR]));
+        $applicationform = new Applicationform(['id' => 42, 'user_id' => 10]);
+
+        self::assertFalse($policy->canEdit($owner, $applicationform));
+    }
+
+    public function testLaSuppressionDuneNouvelleDemandeNeCherchePasDeCycle(): void
+    {
+        $policy = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.delete' => [PermissionResolver::SCOPE_SELF],
+        ]));
+        $owner = $this->identity(new User(['id' => 10, 'role_id' => User::ROLE_DEMANDEUR]));
+        $applicationform = new Applicationform(['user_id' => 10]);
+
+        self::assertTrue($policy->canDelete($owner, $applicationform));
+    }
+
+    public function testLesCommandesGroupeesRespectentLaPermissionEtLeRole(): void
+    {
+        $applicationform = new Applicationform(['id' => 42, 'user_id' => 10]);
+        $administrator = $this->identity(new User(['id' => 10, 'role_id' => User::ROLE_ADMIN]));
+        $requester = $this->identity(new User(['id' => 10, 'role_id' => User::ROLE_DEMANDEUR]));
+        $withoutPermission = new ApplicationformPolicy(new PermissionResolver([]));
+        $withPermission = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.archive' => [PermissionResolver::SCOPE_UNSCOPED],
+        ]));
+
+        self::assertFalse($withoutPermission->canArchiveBulk($this->identity([]), $applicationform));
+        self::assertFalse($withoutPermission->canArchiveBulk($administrator, $applicationform));
+        self::assertTrue($withPermission->canArchiveBulk($administrator, $applicationform));
+        self::assertTrue($withPermission->canRestoreBulk($administrator, $applicationform));
+        self::assertFalse($withPermission->canArchiveBulk($requester, $applicationform));
+    }
+
+    public function testLesZonesEtLaCreationRespectentLeStatutDeLaDemande(): void
+    {
+        $policy = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.create' => [PermissionResolver::SCOPE_SELF],
+        ]));
+        $requester = $this->identity(new User(['id' => 10, 'role_id' => User::ROLE_DEMANDEUR]));
+
+        self::assertTrue($policy->canViewZoneRemuneration($requester, new Applicationform()));
+        self::assertFalse($policy->canAdd($requester, new Applicationform([
+            'id' => 42,
+            'user_id' => 10,
+        ])));
     }
 
     /** @param User|array<never, never> $user */

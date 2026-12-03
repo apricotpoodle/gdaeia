@@ -7,6 +7,7 @@ use App\Model\Entity\Department;
 use App\Model\Entity\User;
 use App\Policy\DepartmentPolicy;
 use App\Service\Security\PermissionResolver;
+use Authorization\IdentityInterface;
 use Cake\TestSuite\TestCase;
 use DateTimeImmutable;
 
@@ -85,5 +86,20 @@ final class DepartmentPolicyTest extends TestCase
         $superAdministrator = new User(['issuperuser' => true]);
 
         $this->assertFalse($policy->canDeactivate($superAdministrator, $department));
+    }
+
+    public function testLesIdentitesInvalidesEtLesAssociationsDesactiveesSontRefusees(): void
+    {
+        $policy = new DepartmentPolicy(new PermissionResolver([
+            'departments.manage' => [PermissionResolver::SCOPE_ALL],
+        ]));
+        $identity = $this->createStub(IdentityInterface::class);
+        $identity->method('getOriginalData')->willReturn([]);
+        $administrator = new User(['role_id' => User::ROLE_ADMIN, 'issuperuser' => false]);
+        $department = new Department(['id' => 2, 'deleted' => new DateTimeImmutable()]);
+
+        self::assertFalse($policy->canIndex($identity));
+        self::assertFalse($policy->canManageAssociations($identity, new Department()));
+        self::assertFalse($policy->canManageAssociations($administrator, $department));
     }
 }
