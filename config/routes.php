@@ -165,6 +165,11 @@ return function (RouteBuilder $routes): void {
             ['controller' => 'Permissions', 'action' => 'replaceScopes', '_ext' => 'json'],
             ['pass' => ['roleId', 'permissionId'], 'methods' => ['PUT']],
         );
+        $builder->connect(
+            '/permissions/roles/{targetRoleId}/scopes/copy-from/{sourceRoleId}',
+            ['controller' => 'Permissions', 'action' => 'copyScopesFromRole', '_ext' => 'json'],
+            ['pass' => ['targetRoleId', 'sourceRoleId'], 'methods' => ['PUT']],
+        );
         $builder->connect('/applicationforms/pending-validation-count', [
             'controller' => 'Applicationforms',
             'action' => 'pendingValidationCount',

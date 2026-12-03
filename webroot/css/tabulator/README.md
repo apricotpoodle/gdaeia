@@ -5,6 +5,10 @@ Ce répertoire est dédié exclusivement aux surcharges graphiques et à la pers
 ## Fichiers
 * **custom-theme.css** : Centralise les styles transversaux partagés par toutes les grilles (messages de chargement, placeholders de vacuité, surcharges des en-têtes, etc.).
 
+L'éditeur des périmètres de permissions utilise aussi des règles ciblées dans
+ce fichier pour préserver l'affichage des cases à cocher et laisser ses actions
+visibles dans la cellule en cours d'édition.
+
 ## Règle d'or (DRY)
 Il est strictement interdit d'écrire des styles CSS spécifiques à Tabulator dans la feuille de style globale `app.css`. Toute modification visuelle de l'outil doit être rédigée ici afin de maintenir l'isolation graphique du composant.
 

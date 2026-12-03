@@ -16,6 +16,9 @@ use Cake\Datasource\Paging\Exception\PageOutOfBoundsException;
 use Cake\Datasource\Paging\NumericPaginator;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Response;
+use Cake\Log\Log;
+use InvalidArgumentException;
+use Throwable;
 
 /** API d’audit et d’attribution du catalogue des permissions. */
 final class PermissionsController extends AppController
@@ -246,6 +249,7 @@ final class PermissionsController extends AppController
             }
         }
 
+        /** @var \App\Model\Table\RolePermissionsTable $rolePermissions */
         $rolePermissions = $this->fetchTable('RolePermissions');
         $rolePermissions->getConnection()->transactional(function () use (
             $rolePermissions,
@@ -273,6 +277,41 @@ final class PermissionsController extends AppController
         );
     }
 
+    /** Remplace les attributions d’un rôle par celles d’un rôle modèle. */
+    public function copyScopesFromRole(string $targetRoleId, string $sourceRoleId): Response
+    {
+        $this->request->allowMethod(['put']);
+        $permission = $this->fetchTable('Permissions')->newEmptyEntity();
+        $this->Authorization->authorize($permission, 'manage');
+
+        $validatedTargetRoleId = filter_var($targetRoleId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $validatedSourceRoleId = filter_var($sourceRoleId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (
+            $validatedTargetRoleId === false
+            || $validatedSourceRoleId === false
+            || $validatedTargetRoleId === $validatedSourceRoleId
+        ) {
+            return $this->jsonError(__('Le rôle cible ou le rôle modèle est invalide.'));
+        }
+
+        /** @var \App\Model\Table\RolePermissionsTable $rolePermissions */
+        $rolePermissions = $this->fetchTable('RolePermissions');
+        try {
+            $rolePermissions->copyScopesFromRole($validatedTargetRoleId, $validatedSourceRoleId);
+        } catch (InvalidArgumentException $exception) {
+            return $this->jsonError($exception->getMessage());
+        } catch (Throwable $exception) {
+            Log::error(sprintf('Échec de copie des périmètres entre les rôles : %s', $exception->getMessage()));
+
+            return $this->jsonError(
+                __('La copie des périmètres du rôle a échoué.'),
+                HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
+            );
+        }
+
+        return $this->jsonSuccess(message: __('Les périmètres du rôle ont été copiés.'));
+    }
+
     /**
      * Construit une réponse JSON positive.
      *
@@ -292,10 +331,12 @@ final class PermissionsController extends AppController
     }
 
     /** Construit une réponse JSON d’erreur de validation. */
-    private function jsonError(string $message): Response
-    {
+    private function jsonError(
+        string $message,
+        int $statusCode = HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
+    ): Response {
         return $this->response->withType('application/json')
-            ->withStatus(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY)
+            ->withStatus($statusCode)
             ->withStringBody((string)json_encode([
                 'success' => false,
                 'message' => $message,

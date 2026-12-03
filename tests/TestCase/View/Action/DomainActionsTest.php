@@ -8,6 +8,7 @@ use App\Model\Entity\User;
 use App\View\Action\ApplicationformsActions;
 use App\View\Action\FieldAuthorizationsActions;
 use App\View\Action\MenusActions;
+use App\View\Action\PermissionsActions;
 use App\View\Action\PublicActions;
 use App\View\Action\RolesActions;
 use App\View\Action\UiAction;
@@ -126,6 +127,20 @@ class DomainActionsTest extends TestCase
         $this->assertSame('add', $action->authorizationAction);
         $this->assertSame('Roles', $action->resource);
         $this->assertSame(['action' => 'add'], $action->url);
+    }
+
+    /** Vérifie que la copie de périmètres est une commande protégée et initialement désactivée. */
+    public function testLaCopieDesPerimetresPorteLaPolicyDeGestionDesPermissions(): void
+    {
+        $action = PermissionsActions::copyRoleScopes();
+
+        $this->assertSame(UiAction::TYPE_BUTTON, $action->type);
+        $this->assertSame('Copier les périmètres', $action->label);
+        $this->assertSame('manage', $action->authorizationAction);
+        $this->assertSame('Permissions', $action->resource);
+        $this->assertTrue($action->requiresAuthorization);
+        $this->assertSame('permissions-copy-role-scopes', $action->options['id']);
+        $this->assertTrue($action->options['disabled']);
     }
 
     /** Vérifie que le raccourci des associations délègue son autorisation à Menus. */

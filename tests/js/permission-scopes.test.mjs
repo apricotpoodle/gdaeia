@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
     createPermissionScopesEditor,
@@ -20,7 +21,10 @@ function createElement(tagName) {
         addEventListener(name, callback) { this.listeners[name] = callback; },
         setAttribute() {},
         focus() {},
-        click() { this.listeners.click?.({ preventDefault() {} }); },
+        click() {
+            if (this.type === 'checkbox') this.checked = !this.checked;
+            this.listeners.click?.({ preventDefault() {} });
+        },
     };
 }
 
@@ -50,7 +54,7 @@ test('affiche les périmètres attribués dans l’ordre alphabétique', () => {
     assert.equal(formatPermissionScopes([]), 'Non attribuée');
 });
 
-test('l’éditeur ne propose que les périmètres admissibles et enregistre la sélection', () => {
+test('les clics sur les cases modifient la sélection enregistrée', () => {
     let saved;
     const editor = createPermissionScopesEditor(
         createCell(),
@@ -64,10 +68,19 @@ test('l’éditeur ne propose que les périmètres admissibles et enregistre la 
 
     assert.deepEqual(controls.map(control => control.value), ['assigned', 'self']);
     assert.equal(controls.find(control => control.value === 'self').checked, true);
-    controls.find(control => control.value === 'assigned').checked = true;
+    controls.find(control => control.value === 'assigned').click();
+    controls.find(control => control.value === 'self').click();
     saveButton.click();
 
-    assert.deepEqual(saved, ['assigned', 'self']);
+    assert.deepEqual(saved, ['assigned']);
+});
+
+test('les styles Tabulator préservent les cases et les actions de cet éditeur', () => {
+    const styles = readFileSync(new URL('../../webroot/css/tabulator/custom-theme.css', import.meta.url), 'utf8');
+
+    assert.match(styles, /#permissions-catalog[^}]*\.tabulator-cell\.tabulator-editing[^}]*overflow:\s*visible/s);
+    assert.match(styles, /#permissions-catalog \.permissions-scope-editor[^}]*white-space:\s*normal/s);
+    assert.match(styles, /#permissions-catalog \.tabulator-cell\.tabulator-editing \.permissions-scope-editor \.form-check-input[^}]*background-image:\s*var\(--bs-form-check-bg-image\)/s);
 });
 
 test('annuler ferme l’éditeur sans valider de changement', () => {

@@ -113,6 +113,16 @@ entrée invalide retourne HTTP 422 avec `{success: false, message, errors}` sans
 écriture partielle. La réussite retourne `data: [{scope_type: ...}]` avec les
 attributions à jour.
 
+`PUT /api/permissions/roles/{targetRoleId}/scopes/copy-from/{sourceRoleId}.json`
+copie les périmètres de toutes les permissions attribuées au rôle modèle
+(`sourceRoleId`) vers le rôle cible (`targetRoleId`). La Policy vérifie le
+droit `menus.manage` côté serveur. La transaction remplace la totalité des
+attributions du rôle cible par celles du modèle. Un rôle modèle sans
+attribution efface donc tous les périmètres du rôle cible. Un rôle inexistant
+ou identique, ou un modèle contenant un périmètre non admissible, retourne
+HTTP 422 sans écriture. Un échec technique de la mutation retourne HTTP 500
+avec un message français et restaure les attributions précédentes.
+
 ## Administration des circuits locaux
 
 `ValidationCircuitRulesController` expose les règles paginées, leurs diagnostics

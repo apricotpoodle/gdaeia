@@ -48,6 +48,16 @@ et le calcul ne retire pas les jours fériés. €/heure reste valide uniquement
 pour une rémunération historique inchangée; sa modification doit utiliser une
 unité prise en charge.
 
+## Copie des périmètres d’un rôle
+
+La copie reprend les couples `(permission_id, scope_type)` attribués au rôle
+modèle dans `role_permissions`. La suppression des attributions du rôle cible
+et l’insertion des couples du modèle forment une seule transaction. Si le
+modèle est vide, la transaction retire toutes les attributions du rôle cible.
+Le modèle doit exister et chaque couple doit rester admissible dans
+`permission_scopes`. En cas d'échec, le rôle cible conserve ses attributions
+précédentes.
+
 ## ADRs Associés
 * [ADR 0044 : Recherche FULLTEXT MySQL via Callback avec Search](../../docs/adr/0044-filtre-recherche-fulltext-search-plugin.md)
 * [ADR 0052 : Présentation unifiée des erreurs de validation Web et API](../../docs/adr/0052-presentation-unifiee-erreurs-validation-web-api.md)

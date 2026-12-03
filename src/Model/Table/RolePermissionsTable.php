@@ -7,9 +7,15 @@ use App\Model\Entity\RolePermission;
 use App\Service\Security\PermissionResolver;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
+use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use InvalidArgumentException;
 
-/** Attributions de permissions et de périmètres aux rôles. */
+/**
+ * Attributions de permissions et de périmètres aux rôles.
+ *
+ * @method \Cake\Datasource\EntityInterface saveOrFail(\Cake\Datasource\EntityInterface $entity)
+ */
 class RolePermissionsTable extends AppTable
 {
     /** Initialise les associations des attributions. */
@@ -57,5 +63,74 @@ class RolePermissionsTable extends AppTable
                 'RolePermissions.role_id' => $roleId,
                 'Permissions.code' => $code,
             ]);
+    }
+
+    /** Remplace toutes les attributions du rôle cible par celles du rôle modèle. */
+    public function copyScopesFromRole(int $targetRoleId, int $sourceRoleId): void
+    {
+        $this->getConnection()->transactional(function () use ($targetRoleId, $sourceRoleId): void {
+            $roles = $this->getAssociation('Roles')->getTarget();
+            if (
+                $targetRoleId === $sourceRoleId
+                || !$roles->exists(['id' => $targetRoleId])
+                || !$roles->exists(['id' => $sourceRoleId])
+            ) {
+                throw new InvalidArgumentException(__('Le rôle cible ou le rôle modèle est invalide.'));
+            }
+
+            /** @var list<array{permission_id: int|string, scope_type: string}> $sourceAssignments */
+            $sourceAssignments = $this->find()
+                ->select(['permission_id', 'scope_type'])
+                ->where(['role_id' => $sourceRoleId])
+                ->orderByAsc('permission_id')
+                ->orderByAsc('scope_type')
+                ->enableHydration(false)
+                ->all()
+                ->toList();
+
+            if ($sourceAssignments !== []) {
+                $permissionIds = array_values(array_unique(array_map(
+                    static fn(array $assignment): int => (int)$assignment['permission_id'],
+                    $sourceAssignments,
+                )));
+                $scopeTypes = array_values(array_unique(array_map(
+                    static fn(array $assignment): string => $assignment['scope_type'],
+                    $sourceAssignments,
+                )));
+                $permissionScopes = TableRegistry::getTableLocator()->get('PermissionScopes');
+                $admissibleAssignments = $permissionScopes->find()
+                    ->select(['permission_id', 'scope_type'])
+                    ->where([
+                        'permission_id IN' => $permissionIds,
+                        'scope_type IN' => $scopeTypes,
+                    ])
+                    ->enableHydration(false)
+                    ->all()
+                    ->toList();
+                $admissibleKeys = [];
+                foreach ($admissibleAssignments as $assignment) {
+                    $key = (int)$assignment['permission_id'] . ':' . $assignment['scope_type'];
+                    $admissibleKeys[$key] = true;
+                }
+
+                foreach ($sourceAssignments as $assignment) {
+                    $key = (int)$assignment['permission_id'] . ':' . $assignment['scope_type'];
+                    if (!isset($admissibleKeys[$key])) {
+                        throw new InvalidArgumentException(__('Le rôle modèle contient un périmètre non admissible.'));
+                    }
+                }
+            }
+
+            $this->deleteAll(['role_id' => $targetRoleId]);
+            foreach ($sourceAssignments as $assignment) {
+                /** @var \App\Model\Entity\RolePermission $rolePermission */
+                $rolePermission = $this->newEntity([
+                    'role_id' => $targetRoleId,
+                    'permission_id' => (int)$assignment['permission_id'],
+                    'scope_type' => $assignment['scope_type'],
+                ]);
+                $this->saveOrFail($rolePermission);
+            }
+        });
     }
 }

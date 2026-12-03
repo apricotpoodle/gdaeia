@@ -64,6 +64,33 @@
     z-index: 9999 !important;
 }
 
+/* L'éditeur de périmètres doit laisser visibles ses contrôles dans la cellule. */
+#permissions-catalog .tabulator-row .tabulator-cell.tabulator-editing {
+    overflow: visible;
+    white-space: normal;
+    z-index: 1;
+}
+
+#permissions-catalog .permissions-scope-editor {
+    overflow: visible;
+    white-space: normal;
+}
+
+/* Tabulator remet le fond de ses champs à transparent pendant l'édition. */
+#permissions-catalog .tabulator-cell.tabulator-editing .permissions-scope-editor .form-check-input {
+    background-color: var(--bs-form-check-bg);
+    background-image: var(--bs-form-check-bg-image);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    border: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+#permissions-catalog .tabulator-cell.tabulator-editing .permissions-scope-editor .form-check-input:checked {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
 /* Nettoyage cosmétique de la pagination déportée en haut */
 .tabulator-controls-top-wrapper .tabulator-page {
     background: #fff !important;

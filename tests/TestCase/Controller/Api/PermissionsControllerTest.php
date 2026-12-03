@@ -469,6 +469,131 @@ final class PermissionsControllerTest extends TestCase
         $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
+    public function testLeSuperAdministrateurCopieToutesLesAttributionsEtConserveLeModele(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->ajouterRolesEtAttributionsPourCopie();
+        $sourceBefore = $this->lignesRole(2);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/3/scopes/copy-from/2.json');
+
+        $this->assertResponseOk();
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        self::assertTrue($payload['success']);
+        self::assertSame($sourceBefore, $this->lignesRole(3));
+        self::assertSame($sourceBefore, $this->lignesRole(2));
+    }
+
+    public function testUnModeleSansAttributionVideLeRoleCible(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->ajouterRolesEtAttributionsPourCopie();
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/3/scopes/copy-from/4.json');
+
+        $this->assertResponseOk();
+        self::assertSame([], $this->lignesRole(3));
+    }
+
+    public function testUneAttributionModeleNonAdmissibleRefuseLaCopieSansModifierLaCible(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->ajouterRolesEtAttributionsPourCopie();
+        ConnectionManager::get('test')->insert('role_permissions', [
+            'id' => 105,
+            'role_id' => 2,
+            'permission_id' => 12,
+            'scope_type' => 'self',
+        ]);
+        $targetBefore = $this->lignesRole(3);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/3/scopes/copy-from/2.json');
+
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        self::assertFalse($payload['success']);
+        self::assertSame('Le rôle modèle contient un périmètre non admissible.', $payload['message']);
+        self::assertSame($targetBefore, $this->lignesRole(3));
+    }
+
+    public function testUnRoleInvalideOuIdentiqueRefuseLaCopieSansEcriture(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->ajouterRolesEtAttributionsPourCopie();
+        $before = [2 => $this->lignesRole(2), 3 => $this->lignesRole(3)];
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $invalidPaths = [
+            '/api/permissions/roles/999/scopes/copy-from/2.json',
+            '/api/permissions/roles/2/scopes/copy-from/999.json',
+            '/api/permissions/roles/2/scopes/copy-from/2.json',
+        ];
+        foreach ($invalidPaths as $path) {
+            $this->put($path);
+            $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
+            self::assertSame($before[2], $this->lignesRole(2));
+            self::assertSame($before[3], $this->lignesRole(3));
+        }
+    }
+
+    public function testUnOperateurSansMenusManageNePeutPasCopierLesAttributions(): void
+    {
+        $this->session(['Auth' => new User(['id' => 2, 'issuperuser' => false, 'role_id' => User::ROLE_DEMANDEUR])]);
+        $this->ajouterRolesEtAttributionsPourCopie();
+        $targetBefore = $this->lignesRole(3);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/3/scopes/copy-from/2.json');
+
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
+        self::assertSame($targetBefore, $this->lignesRole(3));
+    }
+
+    /** Insère des rôles et attributions source/cible utilisés par les tests de copie. */
+    private function ajouterRolesEtAttributionsPourCopie(): void
+    {
+        $connection = ConnectionManager::get('test');
+        foreach ([2, 3, 4] as $id) {
+            $connection->insert('roles', [
+                'id' => $id,
+                'code' => 'copie-' . $id,
+                'name' => 'Rôle ' . $id,
+                'sort' => (string)$id,
+            ]);
+        }
+        $assignments = [
+            ['id' => 100, 'role_id' => 2, 'permission_id' => 4, 'scope_type' => 'self'],
+            ['id' => 101, 'role_id' => 2, 'permission_id' => 5, 'scope_type' => 'assigned'],
+            ['id' => 102, 'role_id' => 2, 'permission_id' => 5, 'scope_type' => 'self'],
+            ['id' => 103, 'role_id' => 3, 'permission_id' => 21, 'scope_type' => 'unscoped'],
+            ['id' => 104, 'role_id' => 3, 'permission_id' => 4, 'scope_type' => 'self'],
+        ];
+        foreach ($assignments as $assignment) {
+            $connection->insert('role_permissions', $assignment);
+        }
+    }
+
+    /** @return list<array{permission_id: int, scope_type: string}> */
+    private function lignesRole(int $roleId): array
+    {
+        return $this->getTableLocator()->get('RolePermissions')->find()
+            ->select(['permission_id', 'scope_type'])
+            ->where(['role_id' => $roleId])
+            ->orderByAsc('permission_id')
+            ->orderByAsc('scope_type')
+            ->enableHydration(false)
+            ->all()
+            ->toList();
+    }
+
     /** Insère deux destinations pour une même permission, dont une désactivée. */
     private function ajouterLesMenusLiesAuxDemandes(): void
     {
