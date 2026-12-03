@@ -8,6 +8,7 @@ import { ColumnsFactory } from './ColumnsFactory.js'; // inutile à terme car d�
 import { getApplicationformColumns } from '../../views/Applicationforms/applicationform-columns.js?v=20261029170000';
 import { getMenusColumns } from '../../views/Menus/menus-columns.js';
 import { formatUserReadOnlyRow } from '../../views/Users/user-readonly.js';
+import { createPermissionScopesEditor, formatPermissionScopes } from '../../views/Permissions/permission-scopes.js';
 
 /**
  * @class TabulatorFactory
@@ -135,7 +136,7 @@ export class TabulatorFactory {
      * @param {string} roleId Identifiant du rôle sélectionné.
      * @returns {Tabulator} Instance Tabulator configurée.
      */
-    static createPermissionsGrid(selector, roleId) {
+    static createPermissionsGrid(selector, roleId, cellEditHandler) {
         const relatedColumn = (field, title, property, empty = '') => ColumnsFactory.text(field, title, {
             headerSort: false,
             tooltip: false,
@@ -149,19 +150,39 @@ export class TabulatorFactory {
             },
         });
 
-        return new TabulatorBuilder(selector)
+        const assignedScopesColumn = ColumnsFactory.text('role_permissions', 'Périmètres attribués', {
+            headerSort: true,
+            headerFilterFunc: '=',
+            tooltip: false,
+            cssClass: 'text-wrap text-break',
+            variableHeight: true,
+            formatter(cell) {
+                const text = document.createElement('span');
+                text.textContent = formatPermissionScopes(cell.getValue());
+                return text;
+            },
+            editor: createPermissionScopesEditor,
+            editable: () => true,
+        });
+
+        const builder = new TabulatorBuilder(selector)
             .setAjaxSource(`/api/permissions.json?${new URLSearchParams({ role_id: roleId })}`)
-            .setRemotePagination()
+            .setContinuousScroll(20)
             .setHeight('calc(100vh - 240px)')
             .setColumnDefaults({ widthGrow: 1 })
             .setColumns([
                 ColumnsFactory.text('code', 'Code'),
                 ColumnsFactory.text('label', 'Libellé'),
                 relatedColumn('permission_scopes', 'Périmètres admissibles', 'scope_type'),
-                relatedColumn('role_permissions', 'Périmètres attribués', 'scope_type', 'Non attribuée'),
+                assignedScopesColumn,
                 relatedColumn('menus', 'URLs des menus', 'url'),
-            ])
-            .build();
+            ]);
+
+        if (cellEditHandler) {
+            builder.setCellEditHandler(cellEditHandler);
+        }
+
+        return builder.build();
     }
 
     /** Fabrique la grille arborescente lazy des départements. */

@@ -93,6 +93,41 @@ final class PermissionsControllerTest extends TestCase
         self::assertSame([], $payload['data'][0]['role_permissions']);
     }
 
+    public function testLeTriDesAttributionsCompareLaListeCompleteEtDepartageParIdentifiant(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $connection = ConnectionManager::get('test');
+        $connection->insert('roles', ['id' => 2, 'code' => 'dem', 'name' => 'Demandeur', 'sort' => '2']);
+        foreach (
+            [
+                ['permission_id' => 1, 'scope_type' => 'all'],
+                ['permission_id' => 1, 'scope_type' => 'assigned'],
+                ['permission_id' => 2, 'scope_type' => 'all'],
+                ['permission_id' => 6, 'scope_type' => 'all'],
+                ['permission_id' => 5, 'scope_type' => 'self'],
+                ['permission_id' => 5, 'scope_type' => 'assigned'],
+            ] as $assignment
+        ) {
+            $connection->insert('role_permissions', [
+                'role_id' => 2,
+                'permission_id' => $assignment['permission_id'],
+                'scope_type' => $assignment['scope_type'],
+            ]);
+        }
+
+        $this->get('/api/permissions.json?' . http_build_query([
+            'role_id' => 2,
+            'page' => 1,
+            'size' => 100,
+            'sorters' => [['field' => 'role_permissions', 'dir' => 'asc']],
+            'filters' => [['field' => 'role_permissions', 'type' => 'like', 'value' => 'a']],
+        ]));
+
+        $this->assertResponseOk();
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        self::assertSame([2, 6, 1, 5], array_column($payload['data'], 'id'));
+    }
+
     #[DataProvider('parametresPaginationIsoles')]
     public function testUnSeulParametreActiveLaPagination(
         string $query,
@@ -162,6 +197,27 @@ final class PermissionsControllerTest extends TestCase
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         self::assertSame(1, $payload['last_page'] ?? null);
         self::assertSame([], $payload['data']);
+    }
+
+    public function testLeFiltreSelfRetientUnePermissionMultiPerimetre(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+
+        $this->get('/api/permissions.json?' . http_build_query([
+            'role_id' => 1,
+            'page' => 1,
+            'size' => 100,
+            'filters' => [['field' => 'role_permissions', 'type' => '=', 'value' => 'self']],
+        ]));
+
+        $this->assertResponseOk();
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        $permissions = array_column($payload['data'], null, 'code');
+        self::assertArrayHasKey('applicationforms.read', $permissions);
+        self::assertEqualsCanonicalizing(
+            ['assigned', 'self'],
+            array_column($permissions['applicationforms.read']['role_permissions'], 'scope_type'),
+        );
     }
 
     public function testLeCataloguePagineIgnoreLesChampsInconnusEtLesFiltresMalFormes(): void
@@ -249,11 +305,17 @@ final class PermissionsControllerTest extends TestCase
         ];
     }
 
-    public function testLeCatalogueWebProposeLesRolesActifsParNomSansSelectionInitiale(): void
+    public function testLeCatalogueWebProposeTousLesRolesParNomSansSelectionInitiale(): void
     {
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
         $connection = ConnectionManager::get('test');
-        $connection->insert('roles', ['id' => 2, 'code' => 'zed', 'name' => 'Zèbre', 'sort' => '1']);
+        $connection->insert('roles', [
+            'id' => 2,
+            'code' => 'zed',
+            'name' => 'Zèbre',
+            'sort' => '1',
+            'deleted' => '2026-11-25 10:00:00',
+        ]);
         $connection->insert('roles', ['id' => 3, 'code' => 'adm', 'name' => 'Administrateur', 'sort' => '2']);
 
         $this->get('/permissions');
@@ -274,7 +336,7 @@ final class PermissionsControllerTest extends TestCase
         foreach ($options as $option) {
             $values[] = $option->attributes?->getNamedItem('value')?->nodeValue;
         }
-        self::assertSame(['', '3', '2'], $values);
+        self::assertSame(['', '3', '1', '2'], $values);
         self::assertSame(0.0, $xpath->evaluate('count(//select[@id="permissions-role"]/option[@selected and @value!=""])'));
         self::assertSame(1.0, $xpath->evaluate('count(//div[@id="permissions-catalog" and @hidden])'));
     }
@@ -306,6 +368,105 @@ final class PermissionsControllerTest extends TestCase
             'permission_id' => 1,
             'scope_type' => 'assigned',
         ])->count());
+    }
+
+    public function testLeSuperAdministrateurRemplaceLesPerimetresEtRetourneLesAttributionsAJour(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/1/permissions/5/scopes.json', [
+            'scope_types' => ['self', 'all', 'self'],
+        ]);
+
+        $this->assertResponseOk();
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        self::assertTrue($payload['success']);
+        self::assertSame(['all', 'self'], array_column($payload['data'], 'scope_type'));
+        self::assertEqualsCanonicalizing(['all', 'self'], $this->getTableLocator()->get('RolePermissions')->find()
+            ->select(['scope_type'])
+            ->where(['role_id' => 1, 'permission_id' => 5])
+            ->orderByAsc('scope_type')
+            ->all()
+            ->extract('scope_type')
+            ->toList());
+    }
+
+    public function testUneListeVideRetireToutesLesAttributionsDeLaPermission(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/1/permissions/5/scopes.json', ['scope_types' => []]);
+
+        self::assertSame(
+            HttpStatusCode::HTTP_OK,
+            $this->_response->getStatusCode(),
+            (string)$this->_response->getBody(),
+        );
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        self::assertSame([], $payload['data']);
+        self::assertSame(0, $this->getTableLocator()->get('RolePermissions')->find()->where([
+            'role_id' => 1,
+            'permission_id' => 5,
+        ])->count());
+    }
+
+    public function testUnPerimetreInadmissibleRefuseLeRemplacementSansEcriturePartielle(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/1/permissions/5/scopes.json', [
+            'scope_types' => ['self', 'unscoped'],
+        ]);
+
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
+        $payload = (array)json_decode((string)$this->_response->getBody(), true);
+        self::assertFalse($payload['success']);
+        self::assertIsArray($payload['errors']);
+        self::assertEqualsCanonicalizing(['assigned', 'self'], $this->getTableLocator()->get('RolePermissions')->find()
+            ->select(['scope_type'])
+            ->where(['role_id' => 1, 'permission_id' => 5])
+            ->orderByAsc('scope_type')
+            ->all()
+            ->extract('scope_type')
+            ->toList());
+    }
+
+    #[DataProvider('ciblesDeRemplacementInvalides')]
+    public function testUnRoleOuUnePermissionInvalideRefuseLeRemplacement(string $path): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put($path, ['scope_types' => []]);
+
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function ciblesDeRemplacementInvalides(): array
+    {
+        return [
+            'rôle inconnu' => ['/api/permissions/roles/9999/permissions/5/scopes.json'],
+            'permission inconnue' => ['/api/permissions/roles/1/permissions/9999/scopes.json'],
+        ];
+    }
+
+    public function testUnOperateurNonAutoriseNePeutPasRemplacerLesPerimetres(): void
+    {
+        $this->session(['Auth' => new User(['id' => 2, 'issuperuser' => false, 'role_id' => User::ROLE_DEMANDEUR])]);
+        $this->enableCsrfToken();
+        $this->configRequest(['headers' => ['Accept' => 'application/json']]);
+
+        $this->put('/api/permissions/roles/1/permissions/5/scopes.json', ['scope_types' => []]);
+
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
     }
 
     /** Insère deux destinations pour une même permission, dont une désactivée. */

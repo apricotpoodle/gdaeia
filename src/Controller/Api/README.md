@@ -90,14 +90,28 @@ Un `role_id` fourni doit être un entier positif qui désigne un rôle existant.
 Une valeur invalide retourne HTTP 422 et `{success: false, message, errors}`.
 
 La présence de `page` ou `size` active le mode Tabulator et ajoute `last_page`
-à la réponse. La première page contient 20 lignes par défaut et `size` est
-limité à 100. `sorters` accepte les champs `code` et `label`. `filters` accepte
-ces deux champs ainsi que `permission_scopes`, `role_permissions` et `menus`,
-avec les opérateurs `=` et `like`. Un filtre de relation retient une permission
-dès qu’un périmètre ou une URL correspond, puis renvoie toutes ses relations.
-Le filtre `role_permissions` s’applique aux attributions du seul `role_id`
-sélectionné. Les filtres et les tris distants s’appliquent avant la pagination.
-Quand aucun `page` ni `size` n’est fourni, la réponse historique s’applique.
+à la réponse. `/permissions` charge les résultats par défilement continu,
+par lots de 20, sans navigateur de pages visible ; `size` est limité à 100.
+`sorters` accepte `code`, `label` et `role_permissions`. Le tri des attributions
+compare la liste complète de périmètres dans l’ordre alphabétique, puis
+l’identifiant de permission pour départager. `filters` accepte `code`, `label`,
+`permission_scopes`, `role_permissions` et `menus`, avec les opérateurs `=` et
+`like`. Un filtre de relation retient une permission dès qu’un périmètre ou une
+URL correspond, puis renvoie toutes ses relations. Le filtre
+`role_permissions` s’applique aux attributions du seul `role_id` sélectionné ;
+un filtre `self` garde ainsi une permission qui a aussi `assigned`. Les filtres
+et les tris distants s’appliquent avant la pagination. Quand aucun `page` ni
+`size` n’est fourni, la réponse historique s’applique.
+
+`PUT /api/permissions/roles/{roleId}/permissions/{permissionId}/scopes.json`
+remplace en une seule opération la liste complète des périmètres d’une
+permission pour un rôle. Le corps est `{scope_types: string[]}`. Les doublons
+sont dédupliqués ; une liste vide révoque l’attribution. Le serveur vérifie la
+Policy `menus.manage`, l’existence du rôle et de la permission, puis
+l’admissibilité de chaque périmètre avant d’écrire dans une transaction. Une
+entrée invalide retourne HTTP 422 avec `{success: false, message, errors}` sans
+écriture partielle. La réussite retourne `data: [{scope_type: ...}]` avec les
+attributions à jour.
 
 ## Administration des circuits locaux
 

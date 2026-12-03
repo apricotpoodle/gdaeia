@@ -20,6 +20,7 @@ final class FieldAuthorizationMigrationIntegrationTest extends TestCase
         'permissions',
         'permission_scopes',
         'role_permissions',
+        'role_menus',
     ];
 
     private const MIGRATION_BEFORE_TARGETS = 20261106100000;
@@ -39,6 +40,7 @@ final class FieldAuthorizationMigrationIntegrationTest extends TestCase
 
         $originalMigrationData = $this->snapshotMigrationData($connection);
         $originalRoleAutoIncrement = $this->getAutoIncrement($connection, 'roles');
+        $this->ensureMenuManagementPermission($connection);
         $roleId = null;
 
         try {
@@ -139,6 +141,7 @@ final class FieldAuthorizationMigrationIntegrationTest extends TestCase
 
         $originalMigrationData = $this->snapshotMigrationData($connection);
         $originalRoleAutoIncrement = $this->getAutoIncrement($connection, 'roles');
+        $this->ensureMenuManagementPermission($connection);
         $roleId = null;
 
         try {
@@ -342,6 +345,8 @@ final class FieldAuthorizationMigrationIntegrationTest extends TestCase
             $connection->delete('roles', ['id' => $roleId]);
         }
 
+        $this->ensureMenuManagementPermission($connection);
+
         // Laisse Phinx faire avancer l'historique avec le schéma.
         $migrations->migrate(['connection' => 'test']);
 
@@ -371,6 +376,24 @@ final class FieldAuthorizationMigrationIntegrationTest extends TestCase
         );
     }
 
+    /** Prépare le prérequis présent dans les bases applicatives avant les migrations récentes. */
+    private function ensureMenuManagementPermission(Connection $connection): void
+    {
+        $existingCount = (int)$connection->execute(
+            'SELECT COUNT(*) FROM permissions WHERE resource = :resource AND action = :action',
+            ['resource' => 'menus', 'action' => 'manage'],
+        )->fetchColumn(0);
+        if ($existingCount > 0) {
+            return;
+        }
+
+        $connection->insert('permissions', [
+            'resource' => 'menus',
+            'action' => 'manage',
+            'label' => 'Administrer les menus',
+        ]);
+    }
+
     /** Restaure l'état des tables qui ont été modifiées par les migrations. */
     private function restoreTables(Connection $connection, array $snapshots): void
     {
@@ -382,6 +405,9 @@ final class FieldAuthorizationMigrationIntegrationTest extends TestCase
 
             foreach ($snapshots as $snapshot) {
                 foreach ($snapshot['rows'] as $row) {
+                    if ($snapshot['table'] === 'permissions') {
+                        unset($row['code']);
+                    }
                     $connection->insert($snapshot['table'], $row);
                 }
                 if ($snapshot['autoIncrement'] !== null) {

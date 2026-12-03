@@ -13,11 +13,19 @@ champ et le Behavior ORM font autorité sur les requêtes. Aucune colonne
 `base` supplémentaire n'est prévue dans les grilles. Voir
 l'[ADR 0075 proposé](../../../docs/adr/0075-protection-references-socles.md).
 
-Sur `/permissions`, `Permissions/index.js` attend le choix d’un rôle actif
-avant de créer la grille distante en lecture seule. Chaque changement de rôle
-réinitialise les filtres et la pagination. La grille affiche le catalogue, les
-périmètres admissibles, les attributions du rôle et les URLs des menus liés.
-Une permission sans attribution affiche « Non attribuée ».
+Sur `/permissions`, `Permissions/index.js` attend le choix d’un rôle avant de
+créer la grille distante ; les rôles désactivés restent disponibles. Chaque
+changement de rôle réinitialise les filtres et le défilement. Les lignes se
+chargent par lots de 20 sans pagination visible. La grille affiche le
+catalogue, les périmètres admissibles, les attributions du rôle et les URLs des
+menus liés. La colonne des attributions est triable et filtrable à distance ;
+son filtre recherche un périmètre même si d’autres sont attribués à la même
+permission. Les périmètres affichés sont ordonnés alphabétiquement. Un éditeur
+à cases à cocher ne propose que les périmètres admissibles et possède les
+boutons « Enregistrer » et « Annuler ». L’enregistrement remplace la liste
+entière via `PUT /api/permissions/roles/{roleId}/permissions/{permissionId}/scopes.json` ;
+une liste vide révoque l’attribution et une erreur restaure la valeur
+précédente. Une permission sans attribution affiche « Non attribuée ».
 
 Sur `/workflow-settings`, les onglets « Validation », « Commentaires » et
 « Paramètres des DAE » séparent les réglages simples du catalogue CRUD.

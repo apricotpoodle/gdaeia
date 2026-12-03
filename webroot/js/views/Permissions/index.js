@@ -1,4 +1,8 @@
 import { TabulatorFactory } from '../../core/Tabulator/TabulatorFactory.js';
+import { FlashManager } from '../../core/FlashManager.js';
+import { TabulatorCellEditHandler } from '../../core/Tabulator/TabulatorCellEditHandler.js';
+import { TabulatorMutationClient } from '../../core/Tabulator/TabulatorMutationClient.js';
+import { createPermissionScopesRequest } from './permission-scopes.js';
 
 const roleSelect = document.querySelector('#permissions-role');
 const gridSelector = '#permissions-catalog';
@@ -17,7 +21,20 @@ roleSelect.addEventListener('change', () => {
 
         // Une nouvelle instance repart en page 1 sans reprendre les anciens filtres.
         if (!gridHost.hidden) {
-            grid = TabulatorFactory.createPermissionsGrid(gridSelector, roleSelect.value);
+            const roleId = roleSelect.value;
+            const cellEditHandler = new TabulatorCellEditHandler({
+                editableFields: ['role_permissions'],
+                requestFactory: cell => createPermissionScopesRequest(
+                    roleId,
+                    cell.getRow().getData().id,
+                    cell.getValue(),
+                ),
+                responseMapper: payload => ({ role_permissions: payload.data }),
+                client: new TabulatorMutationClient(),
+                onSuccess: () => FlashManager.success('Les périmètres attribués ont été enregistrés.'),
+                onError: error => FlashManager.error(error.message),
+            });
+            grid = TabulatorFactory.createPermissionsGrid(gridSelector, roleId, cellEditHandler);
         }
     });
 });

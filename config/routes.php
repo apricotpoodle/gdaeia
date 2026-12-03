@@ -160,6 +160,11 @@ return function (RouteBuilder $routes): void {
         $builder->connect('/departments/{id}', ['controller' => 'Departments', 'action' => 'edit', '_ext' => 'json'], ['pass' => ['id'], 'methods' => ['POST']]);
         $builder->connect('/permissions/assign', ['controller' => 'Permissions', 'action' => 'assign', '_ext' => 'json']);
         $builder->connect('/permissions/{id}/revoke', ['controller' => 'Permissions', 'action' => 'revoke', '_ext' => 'json'], ['pass' => ['id']]);
+        $builder->connect(
+            '/permissions/roles/{roleId}/permissions/{permissionId}/scopes',
+            ['controller' => 'Permissions', 'action' => 'replaceScopes', '_ext' => 'json'],
+            ['pass' => ['roleId', 'permissionId'], 'methods' => ['PUT']],
+        );
         $builder->connect('/applicationforms/pending-validation-count', [
             'controller' => 'Applicationforms',
             'action' => 'pendingValidationCount',

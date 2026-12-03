@@ -83,6 +83,13 @@ final class PermissionsController extends AppController
 
         $params = $this->request->getQueryParams();
         $filterFields = $sortFields + $filterResolvers;
+        $rolePermissionSorters = array_values(array_filter(
+            (array)($params['sorters'] ?? []),
+            static fn($item): bool => is_array($item)
+                && ($item['field'] ?? null) === Permission::FIELD_ROLE_PERMISSIONS
+                && is_string($item['dir'] ?? null)
+                && in_array(strtoupper($item['dir']), ['ASC', 'DESC'], true),
+        ));
         $params['sorters'] = array_values(array_filter(
             (array)($params['sorters'] ?? []),
             static fn($item): bool => is_array($item)
@@ -104,6 +111,20 @@ final class PermissionsController extends AppController
             $sortFields,
             filterResolvers: $filterResolvers,
         );
+        if ($roleId !== null) {
+            foreach ($rolePermissionSorters as $sorter) {
+                $direction = strtoupper($sorter['dir']);
+                $query->orderBy((new QueryExpression())->add(sprintf(
+                    '(SELECT GROUP_CONCAT(RolePermissionScopeSort.scope_type '
+                    . 'ORDER BY RolePermissionScopeSort.scope_type SEPARATOR \',\') '
+                    . 'FROM role_permissions RolePermissionScopeSort '
+                    . 'WHERE RolePermissionScopeSort.role_id = %d '
+                    . 'AND RolePermissionScopeSort.permission_id = Permissions.id) %s',
+                    $roleId,
+                    $direction,
+                )));
+            }
+        }
         $query->orderByAsc('Permissions.id');
 
         $page = filter_var($params['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
@@ -181,13 +202,93 @@ final class PermissionsController extends AppController
         return $this->jsonError(__('Le retrait de la permission a échoué.'));
     }
 
-    /** Construit une réponse JSON positive. */
-    private function jsonSuccess(?string $message = null): Response
+    /** Remplace tous les périmètres attribués à une permission pour un rôle. */
+    public function replaceScopes(string $roleId, string $permissionId): Response
     {
-        return $this->response->withType('application/json')->withStringBody((string)json_encode([
+        $this->request->allowMethod(['put']);
+        $permission = $this->fetchTable('Permissions')->newEmptyEntity();
+        $this->Authorization->authorize($permission, 'manage');
+
+        $validatedRoleId = filter_var($roleId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $validatedPermissionId = filter_var($permissionId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $roles = $this->fetchTable('Roles');
+        $permissions = $this->fetchTable('Permissions');
+        if (
+            $validatedRoleId === false
+            || $validatedPermissionId === false
+            || !$roles->exists(['id' => $validatedRoleId])
+            || !$permissions->exists(['id' => $validatedPermissionId])
+        ) {
+            return $this->jsonError(__('Le rôle ou la permission est invalide.'));
+        }
+
+        $scopeTypes = $this->request->getData('scope_types');
+        if (!is_array($scopeTypes) || !array_is_list($scopeTypes)) {
+            return $this->jsonError(__('La liste des périmètres est invalide.'));
+        }
+        foreach ($scopeTypes as $scopeType) {
+            if (!is_string($scopeType) || !in_array($scopeType, PermissionResolver::SCOPE_TYPES, true)) {
+                return $this->jsonError(__('La liste des périmètres est invalide.'));
+            }
+        }
+        $scopeTypes = array_values(array_unique($scopeTypes));
+        sort($scopeTypes, SORT_STRING);
+
+        if ($scopeTypes !== []) {
+            $admissibleCount = $this->fetchTable('PermissionScopes')->find()
+                ->where([
+                    'permission_id' => $validatedPermissionId,
+                    'scope_type IN' => $scopeTypes,
+                ])
+                ->count();
+            if ($admissibleCount !== count($scopeTypes)) {
+                return $this->jsonError(__('Un périmètre n’est pas admissible pour cette permission.'));
+            }
+        }
+
+        $rolePermissions = $this->fetchTable('RolePermissions');
+        $rolePermissions->getConnection()->transactional(function () use (
+            $rolePermissions,
+            $validatedRoleId,
+            $validatedPermissionId,
+            $scopeTypes,
+        ): void {
+            $rolePermissions->deleteAll([
+                'role_id' => $validatedRoleId,
+                'permission_id' => $validatedPermissionId,
+            ]);
+
+            foreach ($scopeTypes as $scopeType) {
+                $rolePermissions->saveOrFail($rolePermissions->newEntity([
+                    'role_id' => $validatedRoleId,
+                    'permission_id' => $validatedPermissionId,
+                    'scope_type' => $scopeType,
+                ]));
+            }
+        });
+
+        return $this->jsonSuccess(
+            message: __('Les périmètres attribués ont été enregistrés.'),
+            data: array_map(static fn(string $scopeType): array => ['scope_type' => $scopeType], $scopeTypes),
+        );
+    }
+
+    /**
+     * Construit une réponse JSON positive.
+     *
+     * @param list<array{scope_type: string}>|null $data Attributions actualisées, si présentes.
+     */
+    private function jsonSuccess(?string $message = null, ?array $data = null): Response
+    {
+        $payload = [
             'success' => true,
             'message' => $message,
-        ]));
+        ];
+        if ($data !== null) {
+            $payload['data'] = $data;
+        }
+
+        return $this->response->withType('application/json')->withStringBody((string)json_encode($payload));
     }
 
     /** Construit une réponse JSON d’erreur de validation. */
