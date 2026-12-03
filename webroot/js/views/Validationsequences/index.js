@@ -11,10 +11,19 @@ if (departmentsElement && availableRolesElement && assignedRolesElement) {
     const assignedRolesTable = TabulatorFactory.createValidationSequencesAssignedRolesGrid();
     const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
     let visibleRoles = [];
+    let departmentClickTimer = null;
 
     const selectedDepartmentIds = () => departmentsTable.getSelectedRows()
         .map((row) => Number(row.getData().id))
         .filter((id) => Number.isInteger(id) && id > 0);
+
+    function selectDepartment(row) {
+        const departmentId = Number(row.getData().id);
+        if (selectedDepartmentIds()[0] === departmentId) return;
+
+        departmentsTable.deselectRow();
+        row.select();
+    }
 
     async function readJson(response, fallbackMessage) {
         const body = await response.text();
@@ -130,6 +139,15 @@ if (departmentsElement && availableRolesElement && assignedRolesElement) {
     }
 
     departmentsTable.on('rowSelectionChanged', refreshRoles);
+    departmentsTable.on('rowClick', (event, row) => {
+        if (event.target.closest?.('.tabulator-data-tree-control')) return;
+        window.clearTimeout(departmentClickTimer);
+        departmentClickTimer = window.setTimeout(() => row.treeToggle(), 220);
+    });
+    departmentsTable.on('rowDblClick', (event, row) => {
+        window.clearTimeout(departmentClickTimer);
+        selectDepartment(row);
+    });
     availableRolesTable.on('rowDblClick', (event, row) => assignRole(row.getData()));
     assignedRolesTable.on('rowDblClick', (event, row) => unassignRole(row.getData()));
     assignedRolesTable.on('cellEdited', (cell) => {

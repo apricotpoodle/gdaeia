@@ -16,7 +16,7 @@ $this->Html->script('views/Validationsequences/index.js', ['type' => 'module', '
     <div class="mb-3 flex-shrink-0 d-flex justify-content-between align-items-start">
         <div>
             <h3 class="mb-1"><?= __('Séquences de validation par département') ?></h3>
-            <p class="text-muted mb-0"><?= __('Sélectionnez une unique racine de sous-arbre de départements, puis double-cliquez un rôle pour l’ajouter. Le numéro de séquence est modifiable manuellement dans la dernière table.') ?></p>
+            <p class="text-muted mb-0"><?= __('Cliquez sur une ligne de département pour déplier ou replier son sous-arbre ; double-cliquez-la pour la sélectionner comme racine. Double-cliquez un rôle pour l’ajouter. Le numéro de séquence est modifiable manuellement dans la dernière table.') ?></p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <?= $this->Action->render(ValidationsequencesActions::circuitRules()) ?>

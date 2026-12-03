@@ -566,7 +566,7 @@ export class TabulatorFactory {
             .setAjaxSource('/api/validationsequences/departments-tree.json')
             .disablePagination()
             .setHeight('100%')
-            .addOptions({ persistence: false, dataTree: true, dataTreeStartExpanded: false, dataTreeChildField: 'children', selectableRows: 1, layout: 'fitColumns' })
+            .addOptions({ persistence: false, dataTree: true, dataTreeStartExpanded: false, dataTreeChildField: 'children', selectableRows: 'highlight', layout: 'fitColumns' })
             .setColumns([ColumnsFactory.text('name', 'Département')])
             .build();
     }
