@@ -5,8 +5,10 @@ un audit ciblé effectué le **17 novembre 2026** sur les tickets 0017 à 0021,
 0027 à 0029 et l'étape 6 du ticket 0026, la clôture vérifiée des tickets 0027
 et 0028 le **18 novembre 2026**, et l'audit partiel du point 7 du ticket 0007
 effectué le **19 novembre 2026**. Le ticket 0041 a été ajouté le
-**20 novembre 2026** et le ticket 0042 le **27 novembre 2026**. Le ticket
-0043 et 0044 ont également été ajoutés le **27 novembre 2026**. Les statuts
+**20 novembre 2026** et le ticket 0042 le **27 novembre 2026**.
+Les tickets 0043 et 0044 ont également été ajoutés le **27 novembre 2026**.
+Les tickets 0045 à 0048 ont été ajoutés le **4 décembre 2026** pour suivre
+les contrôles d’accès aux commentaires et aux utilisateurs. Les statuts
 décrivent le travail restant.
 
 ## Vue d'ensemble
@@ -29,7 +31,11 @@ pas dans ces totaux.
 Les tickets actifs [0041 — Administrer les permissions par rôle](0041-administrer-permissions-par-role.md),
 [0042 — Corriger le filtre des DAE en cours](0042-filtrer-correctement-les-dae-en-cours.md)
 et [0043 — Repenser l’IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md),
-ainsi que [0044 — Mettre en place des tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md),
+[0044 — Mettre en place des tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md),
+[0045 — Restreindre la lecture des commentaires au périmètre du dossier](0045-restreindre-lecture-commentaires-perimetre.md),
+[0046 — Autoriser l’ajout de commentaires sur la ressource parent](0046-autoriser-ajout-commentaires-ressource-parent.md),
+[0047 — Limiter la suppression des utilisateurs au périmètre gérable](0047-limiter-suppression-utilisateurs-au-perimetre-gerable.md)
+et [0048 — Interdire l’usurpation croisée des superadministrateurs](0048-interdire-usurpation-croisee-superadministrateurs.md),
 sont indépendants de ces totaux historiques et des workflows recensés.
 
 ## Travail restant sur le backlog racine
@@ -54,6 +60,10 @@ sont indépendants de ces totaux historiques et des workflows recensés.
 | [0042 — Corriger le filtre des DAE en cours](0042-filtrer-correctement-les-dae-en-cours.md) | À planifier | Corriger le filtre « En cours » de la liste des DAE pour inclure tous les cycles actifs, y compris à 0 %, tout en conservant le bouton « À valider » et les périmètres d'accès. |
 | [0043 — Repenser l’IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md) | À planifier | Réorganiser `/workflow-settings` en onglets et enregistrer les paramètres simples en ligne. Le ticket 0040 dépend de cette refonte. |
 | [0044 — Tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md) | À planifier | Ajouter un exécuteur navigateur, un environnement isolé et un premier scénario d’administration ; définir l’exécution locale et la stratégie CI. |
+| [0045 — Lecture des commentaires selon le périmètre](0045-restreindre-lecture-commentaires-perimetre.md) | À planifier | N’exposer les fils de commentaires qu’après vérification de l’accès à leur ressource parent. |
+| [0046 — Ajout autorisé de commentaires](0046-autoriser-ajout-commentaires-ressource-parent.md) | À planifier | Vérifier les droits sur la ressource parent, la cohérence du fil et protéger les types de commentaires internes. |
+| [0047 — Suppression des utilisateurs gérables](0047-limiter-suppression-utilisateurs-au-perimetre-gerable.md) | À planifier | Appliquer la règle de gérabilité aux suppressions effectuées par un Admin local. |
+| [0048 — Usurpation sans cible superadministrateur](0048-interdire-usurpation-croisee-superadministrateurs.md) | À planifier | Refuser l’usurpation d’un autre compte superadministrateur, selon l’ADR 0040. |
 
 ## Séquence obligatoire GDAE V3
 

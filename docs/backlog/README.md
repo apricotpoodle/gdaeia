@@ -28,6 +28,10 @@ manifestes des sous-workflows sont leur source de vérité opérationnelle.
 - [0042 — Corriger le filtre des DAE en cours](0042-filtrer-correctement-les-dae-en-cours.md) — priorité moyenne ; inclure tous les cycles actifs, y compris à 0 %, sans retourner les cycles terminés.
 - [0043 — Repenser l'IHM du paramétrage du workflow](0043-refondre-ihm-parametrage-workflow.md) — priorité haute ; organiser la page en onglets et enregistrer les réglages simples en ligne. Préalable au ticket 0040.
 - [0044 — Mettre en place des tests E2E sur les parcours critiques](0044-mettre-en-place-tests-e2e-parcours-critiques.md) — priorité moyenne ; créer un environnement navigateur isolé et couvrir un premier parcours d’administration.
+- [0045 — Restreindre la lecture des commentaires au périmètre du dossier](0045-restreindre-lecture-commentaires-perimetre.md) — priorité haute ; vérifier l’accès à la ressource parent avant de renvoyer son fil de commentaires.
+- [0046 — Autoriser l’ajout de commentaires sur la ressource parent](0046-autoriser-ajout-commentaires-ressource-parent.md) — priorité haute ; contrôler la cible, le fil parent et les types de commentaires internes.
+- [0047 — Limiter la suppression des utilisateurs au périmètre gérable](0047-limiter-suppression-utilisateurs-au-perimetre-gerable.md) — priorité haute ; appliquer la gérabilité à la suppression par un Admin local.
+- [0048 — Interdire l’usurpation croisée des superadministrateurs](0048-interdire-usurpation-croisee-superadministrateurs.md) — priorité moyenne ; refuser l’usurpation d’un compte superadministrateur.
 
 ## Tickets terminés
 
