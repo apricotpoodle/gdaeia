@@ -18,9 +18,19 @@ if (departmentsTableElement && availableUsersTableElement && selectedUsersTableE
     const availableUsersTable = TabulatorFactory.createBulkAvailableUsersGrid('#bulk-available-users-table');
     const selectedUsersTable = TabulatorFactory.createBulkSelectedUsersGrid('#bulk-selected-users-table');
     const csrfToken = document.querySelector('meta[name="csrfToken"]')?.getAttribute('content') || '';
+    let departmentClickTimer = null;
     const selectedDepartmentIds = () => departmentsTable.getSelectedRows()
         .map((row) => Number(row.getData().id))
         .filter((id) => Number.isInteger(id) && id > 0);
+
+    function selectDepartment(row) {
+        const departmentId = Number(row.getData().id);
+        const selectedIds = selectedDepartmentIds();
+        if (selectedIds.length === 1 && selectedIds[0] === departmentId) return;
+
+        departmentsTable.deselectRow();
+        row.select();
+    }
 
     async function refreshAssignedUsers() {
         const departmentIds = selectedDepartmentIds();
@@ -79,6 +89,15 @@ if (departmentsTableElement && availableUsersTableElement && selectedUsersTableE
     }
 
     departmentsTable.on('rowSelectionChanged', refreshAssignedUsers);
+    departmentsTable.on('rowClick', (event, row) => {
+        if (event.target.closest?.('.tabulator-data-tree-control')) return;
+        window.clearTimeout(departmentClickTimer);
+        departmentClickTimer = window.setTimeout(() => row.treeToggle(), 220);
+    });
+    departmentsTable.on('rowDblClick', (_event, row) => {
+        window.clearTimeout(departmentClickTimer);
+        selectDepartment(row);
+    });
     availableUsersTable.on('rowDblClick', (event, row) => {
         const user = row.getData();
         if (isManageableUser(user)) {

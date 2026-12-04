@@ -41,3 +41,8 @@ booléenne enregistre immédiatement la liste complète via
 `/api/workflow-settings/duplicate-reset-fields.json`; les champs protégés
 restent réinitialisés côté serveur. L’aide de chaque ligne précise si la
 valeur sera effacée ou conservée.
+
+Sur `/users/bulk-departments`, un clic simple dans la grille « Départements »
+déplie ou replie la branche sans sélectionner de ligne. Un double clic
+sélectionne le département et remplace la sélection précédente ; le double
+clic sur le département déjà sélectionné conserve cette sélection.

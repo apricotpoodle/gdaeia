@@ -315,7 +315,7 @@ export class TabulatorFactory {
                 dataTree: true,
                 dataTreeStartExpanded: false,
                 dataTreeChildField: 'children',
-                selectableRows: true,
+                selectableRows: false,
                 layout: 'fitColumns',
             })
             .setColumns([ColumnsFactory.text('name', 'Département')])
