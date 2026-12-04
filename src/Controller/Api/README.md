@@ -13,7 +13,7 @@ requête, de droit et de règle métier gardent leurs réponses propres.
 
 ## Contrôleurs disponibles
 
-* **`UsersController`** : Exposition paginée des utilisateurs pour Tabulator, création et schéma de champs.
+* **`UsersController`** : Exposition paginée des utilisateurs pour Tabulator, création, schéma de champs et permutation groupée des noms.
 * **`MenusController`** : Distribution de l'arborescence des menus filtrée par rôles.
 * **`FieldAuthorizationsController`** : Gestion CRUD de la matrice de sécurité des champs et zones (`[role_id, resource, target_type, target, access_level]`). L’administration est réservée aux super-administrateurs ; les niveaux acceptés sont `EDIT`, `VIEW` et `NONE`. `get-form-schema.json` expose les ressources et cibles actives pour les formulaires recherchables.
 * **`ValidationsequencesController`** : Administration réservée aux Super Admins des séquences par département.
@@ -27,6 +27,17 @@ Dans `GET /api/field-authorizations.json`, le filtre Tabulator `like` sur
 `target` recherche à la fois la clé technique et le libellé affiché de la cible.
 Les libellés des champs viennent de `field_definitions` et ceux des sections
 de `authorization_targets`. La recherche s’applique avant le calcul des pages.
+
+`POST /api/users/swap-names.json` est réservé aux superadministrateurs et
+attend un jeton CSRF ainsi qu’un corps JSON tel que `{"user_ids":[1,2]}`.
+La liste doit contenir au moins un identifiant entier positif et ses valeurs
+doivent être distinctes. Un compte désactivé reste admissible. Un identifiant
+invalide ou absent renvoie HTTP 422 avec une erreur sur `user_ids`.
+La transaction permute le prénom et le nom de chaque compte, retire les
+espaces extérieurs et normalise la casse à chaque espace, tiret ou apostrophe.
+Les valeurs vides et nulles sont conservées lors de la permutation. Un échec
+de sauvegarde annule tout le lot. La réponse de succès contient `success`,
+`message` et `users_count`.
 
 Pour les départements, les payloads utilisent `manager_ids` et `cgr_code_ids`.
 Le catalogue CGR reste global ; ses associations départementales sont gérées

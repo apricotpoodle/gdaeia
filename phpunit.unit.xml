@@ -25,6 +25,7 @@
             <file>tests/TestCase/Command/ValidationAcceptedDigestCommandTest.php</file>
             <file>tests/TestCase/Command/BlockedValidationDigestCommandTest.php</file>
             <file>tests/TestCase/View/Action/ValidationCircuitRulesActionsTest.php</file>
+            <file>tests/TestCase/View/Helper/ActionHelperTest.php</file>
             <exclude>tests/TestCase/Policy/ApplicationformPolicyTest.php</exclude>
         </testsuite>
     </testsuites>

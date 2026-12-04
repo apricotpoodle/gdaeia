@@ -93,6 +93,9 @@ export class TabulatorBuilder {
 
         /** @type {{handle: Function}|null} Handler de persistance des éditions de cellules. */
         this.cellEditHandler = null;
+
+        /** @type {((details: Object) => boolean)|null} Handler contextuel des erreurs Ajax. */
+        this.ajaxErrorHandler = null;
     }
 
     // =========================================================================
@@ -267,6 +270,22 @@ export class TabulatorBuilder {
             throw new TypeError('Le handler d’édition Tabulator doit exposer handle(cell).');
         }
         this.cellEditHandler = handler;
+        return this;
+    }
+
+    /**
+     * Définit un handler appelé lorsqu'une requête Ajax de la grille échoue.
+     * Retourner true indique que l'erreur a été traitée et évite le message
+     * générique affiché par le builder.
+     *
+     * @param {((details: Object) => boolean)|null} handler Handler d'erreur ou null.
+     * @returns {this} L'instance du builder pour le chaînage.
+     */
+    setAjaxErrorHandler(handler) {
+        if (handler !== null && typeof handler !== 'function') {
+            throw new TypeError('Le handler d’erreur Ajax doit être une fonction ou null.');
+        }
+        this.ajaxErrorHandler = handler;
         return this;
     }
 
@@ -568,17 +587,23 @@ export class TabulatorBuilder {
                 const payload = await response.json().catch(() => null);
 
                 if (!response.ok) {
-                    displayAjaxError(
-                        payload,
-                        response.status + ' ' + response.statusText,
-                    );
+                    const handled = this.ajaxErrorHandler?.({ url, response, payload }) === true;
+                    if (!handled) {
+                        displayAjaxError(
+                            payload,
+                            response.status + ' ' + response.statusText,
+                        );
+                    }
 
                     return { data: [], last_page: 1 };
                 }
 
                 return payload;
             } catch (error) {
-                displayAjaxError(null, error?.message || 'Impossible de charger les données.');
+                const handled = this.ajaxErrorHandler?.({ url, error }) === true;
+                if (!handled) {
+                    displayAjaxError(null, error?.message || 'Impossible de charger les données.');
+                }
 
                 return { data: [], last_page: 1 };
             }

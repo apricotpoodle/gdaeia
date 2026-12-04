@@ -7,9 +7,19 @@ import { TabulatorFactory } from '../../core/Tabulator/TabulatorFactory.js';
 import { globalTabulatorObserver } from '../../core/Tabulator/TabulatorObserver.js';
 import { FlashManager } from '../../core/FlashManager.js';
 import { confirmAndTriggerUserImpersonation } from './user-impersonation.js';
+import { bindUserNameSwap } from './user-name-swap.js';
 
 // 1. Instanciation directe (plus besoin d'attendre le DOMContentLoaded)
-const usersTable = TabulatorFactory.createUsersGrid("#users-table");
+const swapNamesButton = document.querySelector('#swap-user-names');
+let handleUserSwapAjaxError = () => false;
+const usersTable = TabulatorFactory.createUsersGrid(
+    '#users-table',
+    Boolean(swapNamesButton),
+    (details) => handleUserSwapAjaxError(details),
+);
+if (swapNamesButton) {
+    handleUserSwapAjaxError = bindUserNameSwap(usersTable, swapNamesButton);
+}
 
 // 2. Écouteurs d'événements
 if (globalTabulatorObserver) {

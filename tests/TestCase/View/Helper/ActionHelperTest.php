@@ -3,9 +3,13 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\View\Helper;
 
+use App\Model\Entity\User;
 use App\View\Action\UiAction;
+use App\View\Action\UsersActions;
 use App\View\Helper\ActionHelper;
+use Authorization\AuthorizationService;
 use Authorization\IdentityInterface;
+use Authorization\Policy\OrmResolver;
 use Cake\Http\ServerRequest;
 use Cake\TestSuite\TestCase;
 use Cake\View\View;
@@ -70,6 +74,22 @@ class ActionHelperTest extends TestCase
         $this->assertStringContainsString('id="duplicate"', $html);
     }
 
+    public function testLeBoutonDEchangeEstVisibleUniquementPourLeSuperAdministrateur(): void
+    {
+        $action = UsersActions::swapNames();
+        $administrator = new User(['role_id' => User::ROLE_ADMIN]);
+        $superuser = new User(['issuperuser' => true]);
+        $authorization = new AuthorizationService(new OrmResolver());
+
+        $this->assertSame('', $this->helper()->render($action));
+        $this->assertSame('', $this->helper($administrator->setAuthorization($authorization))->render($action));
+        $html = $this->helper($superuser->setAuthorization($authorization))->render($action);
+        $this->assertStringContainsString('<button', $html);
+        $this->assertStringContainsString('id="swap-user-names"', $html);
+        $this->assertStringContainsString('disabled', $html);
+        $this->assertStringContainsString('Échanger prénom/nom', $html);
+    }
+
     public function testRetourneUneChaineVideSiLActionEstInterdite(): void
     {
         $action = new UiAction(UiAction::TYPE_LINK, 'Protégée', null, '#', 'view', null);
@@ -110,9 +130,10 @@ class ActionHelperTest extends TestCase
         $this->assertTrue($helper->isAllowed(new UiAction(UiAction::TYPE_LINK, 'Autorisée', null, '#', 'view', null)));
     }
 
-    private function helper(): ActionHelper
+    private function helper(?IdentityInterface $identity = null): ActionHelper
     {
-        $view = new View(new ServerRequest(['base' => '', 'url' => '/', 'webroot' => '/']));
+        $request = new ServerRequest(['base' => '', 'url' => '/', 'webroot' => '/']);
+        $view = new View($request->withAttribute('identity', $identity));
 
         /** @var \App\View\Helper\ActionHelper $helper */
         $helper = $view->loadHelper('Action', ['className' => ActionHelper::class]);

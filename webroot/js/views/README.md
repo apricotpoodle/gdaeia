@@ -46,3 +46,12 @@ Sur `/users/bulk-departments`, un clic simple dans la grille « Départements »
 déplie ou replie la branche sans sélectionner de ligne. Un double clic
 sélectionne le département et remplace la sélection précédente ; le double
 clic sur le département déjà sélectionné conserve cette sélection.
+
+Sur `/users`, les superadministrateurs disposent de cases à cocher et de la
+commande « Échanger prénom/nom ». Les identifiants cochés restent sélectionnés
+lors du défilement et des changements de filtre, même si les lignes ne sont
+plus affichées. Le double clic sur une ligne conserve l’accès à l’incarnation.
+La confirmation affiche le nombre d’utilisateurs sélectionnés, puis envoie
+`user_ids` en JSON avec le jeton CSRF à
+`POST /api/users/swap-names.json`. Un échange réussi vide la sélection et
+recharge la grille. Une annulation ou une erreur conserve la sélection.

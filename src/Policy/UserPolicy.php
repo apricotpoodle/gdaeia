@@ -40,6 +40,17 @@ class UserPolicy extends AppPolicy
     }
 
     /**
+     * Réserve l’échange groupé des prénoms et des noms au superadministrateur.
+     *
+     * @param \Authorization\IdentityInterface $identity L’opérateur connecté.
+     * @return bool Vrai si l’opérateur est superadministrateur.
+     */
+    public function canSwapNames(IdentityInterface $identity): bool
+    {
+        return $this->isSuperUser($identity);
+    }
+
+    /**
      * Détermine si l'opérateur a le droit de créer un utilisateur.
      *
      * @param \Authorization\IdentityInterface $identity L'opérateur connecté.

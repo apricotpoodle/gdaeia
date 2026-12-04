@@ -224,14 +224,21 @@ Chaque contrôleur d'API (ex: `src/Controller/Api/UsersController.php`) exposant
 ### 10. Partage de Session et Requêtes Cross-Origin (AJAX Credentials)
 Pour éviter que les requêtes de données asynchrones de Tabulator ne soient rejetées comme anonymes par le middleware d'authentification (ce qui couperait court au cycle de vie et provoquerait une erreur 500 d'autorisation manquante), la configuration `ajaxConfig` du `TabulatorBuilder` doit être configurée avec `credentials: "include"`. Cette propriété force la transmission systématique des cookies de session du navigateur lors de chaque appel d'API sous-jacent.
 
-### 11. Résolution des conflits de RequestHandler JSON et Authorization
+### 11. Erreurs Ajax avec traitement contextuel
+`TabulatorBuilder.setAjaxErrorHandler()` permet à une grille de recevoir les
+échecs HTTP et réseau interceptés par `ajaxRequestFunc`. Le handler reçoit
+les détails de l'erreur et retourne `true` si la vue l'a traitée, ce qui
+supprime alors le message générique du builder. La fonction Ajax conserve sa
+réponse vide de repli pour laisser Tabulator terminer son cycle de chargement.
+
+### 12. Résolution des conflits de RequestHandler JSON et Authorization
 Lors du traitement des requêtes d'API se terminant par `.json`, le `RequestHandlerComponent` de CakePHP initie un cycle de rendu précoce. Pour éviter que le middleware d'Authorization ne bloque le flux avec une exception 500 (contrôle manquant), l'exemption d'autorisation doit être déclarée de manière synchrone dans le hook `beforeFilter()` du contrôleur d'API concerné, garantissant l'étanchéité du pipeline de sérialisation.
 
-### 12. Intégrité de la Mémoire et Itérateurs (ResultSet)
+### 13. Intégrité de la Mémoire et Itérateurs (ResultSet)
 Lors de l'injection des `grid_rights` par le `TabulatorAdapter`, il ne faut jamais itérer directement sur l'objet retourné par `$this->paginate()` si l'on compte le transmettre tel quel au moteur JSON. Cet objet est un `ResultSet` (Itérateur). Si l'on modifie ses entités à la volée puis qu'on le donne au sérialiseur JSON, CakePHP risque de relancer la requête (ré-itération) et de purger les modifications faites en mémoire.
 **Règle :** Toujours extraire et figer les entités dans un tableau physique (Array) via une boucle `foreach` ou `toList()` avant d'y injecter des propriétés dynamiques.
 
-### 13. Pagination CakePHP 5 et perte de la variable `last_page`
+### 14. Pagination CakePHP 5 et perte de la variable `last_page`
 Dans CakePHP 5, l'objet retourné par `paginate()` implémente `PaginatedInterface`. Les métadonnées ne sont plus stockées sous forme de tableau associatif magique, ce qui provoque la disparition de la clé `last_page` attendue par Tabulator.
 L'adaptateur doit manuellement extraire cette donnée via la méthode `$paginatedData->pagingParams()` et restructurer le flux JSON de sortie :
 ```php

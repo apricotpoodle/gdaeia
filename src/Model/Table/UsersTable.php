@@ -10,6 +10,7 @@ use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
+use DomainException;
 
 /**
  * Users Model
@@ -133,6 +134,75 @@ class UsersTable extends Table
         $rules->add($rules->existsIn([User::FIELD_ROLE_ID], 'Roles'), ['errorField' => User::FIELD_ROLE_ID]);
 
         return $rules;
+    }
+
+    /**
+     * Permute et normalise les prénoms et noms de tous les comptes sélectionnés.
+     *
+     * @param mixed $userIds Liste non vide d’identifiants entiers positifs et distincts.
+     * @return int Nombre de comptes traités, y compris les comptes désactivés.
+     * @throws \DomainException Si la sélection est invalide ou contient un compte absent.
+     * @throws \Cake\ORM\Exception\PersistenceFailedException Si une sauvegarde échoue.
+     * @throws \PDOException Si la base de données refuse la transaction ou une requête.
+     */
+    public function swapNames(mixed $userIds): int
+    {
+        if (!is_array($userIds) || $userIds === [] || !array_is_list($userIds)) {
+            throw new DomainException(__('Sélectionnez au moins un utilisateur dans une liste d’identifiants.'));
+        }
+
+        $seen = [];
+        foreach ($userIds as $id) {
+            if (!is_int($id) || $id < 1) {
+                throw new DomainException(__('Chaque identifiant doit être un entier positif.'));
+            }
+            if (isset($seen[$id])) {
+                throw new DomainException(__('La sélection contient plusieurs fois le même utilisateur.'));
+            }
+            $seen[$id] = true;
+        }
+
+        return $this->getConnection()->transactional(function () use ($userIds): int {
+            $idField = $this->aliasField(User::FIELD_ID);
+            $users = $this->find()
+                ->where([$idField . ' IN' => $userIds])
+                ->orderByAsc($idField)
+                ->epilog('FOR UPDATE')
+                ->all()
+                ->toList();
+
+            if (count($users) !== count($userIds)) {
+                throw new DomainException(__('Au moins un utilisateur sélectionné n’existe plus.'));
+            }
+
+            foreach ($users as $user) {
+                $user->patch([
+                    User::FIELD_FIRSTNAME => $this->normalizeName($user->lastname),
+                    User::FIELD_LASTNAME => $this->normalizeName($user->firstname),
+                ]);
+                // Les règles sur les autres champs ne concernent pas cette permutation.
+                $this->saveOrFail($user, ['associated' => [], 'atomic' => false, 'checkRules' => false]);
+            }
+
+            return count($users);
+        });
+    }
+
+    /** Normalise la casse de chaque partie du nom en conservant ses séparateurs. */
+    private function normalizeName(?string $name): ?string
+    {
+        if ($name === null) {
+            return null;
+        }
+
+        $trimmed = preg_replace('/^\s+|\s+$/u', '', $name) ?? trim($name);
+
+        return preg_replace_callback("/[^\s\p{Pd}'’\u{02BC}\u{FF07}]+/u", static function (array $matches): string {
+            $part = mb_strtolower($matches[0], 'UTF-8');
+            $initial = mb_substr($part, 0, 1, 'UTF-8');
+
+            return mb_convert_case($initial, MB_CASE_TITLE, 'UTF-8') . mb_substr($part, 1, null, 'UTF-8');
+        }, $trimmed) ?? $trimmed;
     }
 
     /**

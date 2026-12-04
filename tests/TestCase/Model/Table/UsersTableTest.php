@@ -5,6 +5,8 @@ namespace App\Test\TestCase\Model\Table;
 
 use App\Model\Entity\User;
 use App\Model\Table\UsersTable;
+use Cake\Event\EventInterface;
+use Cake\ORM\Exception\PersistenceFailedException;
 use Cake\TestSuite\TestCase;
 
 /**
@@ -96,6 +98,36 @@ class UsersTableTest extends TestCase
 
         $this->assertFalse($this->Users->save($user));
         $this->assertArrayHasKey('username', $user->getErrors());
+    }
+
+    public function testLaPermutationAnnuleLesEcrituresSiUneSauvegardeEchoue(): void
+    {
+        $this->Users->updateAll(['firstname' => 'JEAN', 'lastname' => 'DUPONT'], ['id' => 1]);
+        $firstnameAvantEchec = null;
+        $listener = function (EventInterface $event, User $user) use (&$firstnameAvantEchec): void {
+            if ($user->id === 2) {
+                $firstnameAvantEchec = $this->Users->get(1)->firstname;
+                $event->setResult(false);
+                $event->stopPropagation();
+            }
+        };
+        $events = $this->Users->getEventManager();
+        $events->on('Model.beforeSave', $listener);
+
+        try {
+            $this->Users->swapNames([1, 2]);
+            $this->fail('La sauvegarde du second utilisateur doit échouer.');
+        } catch (PersistenceFailedException $exception) {
+            $this->assertSame(2, $exception->getEntity()->get('id'));
+        } finally {
+            $events->off('Model.beforeSave', $listener);
+        }
+
+        $this->assertSame('Dupont', $firstnameAvantEchec);
+        $this->assertSame('JEAN', $this->Users->get(1)->firstname);
+        $this->assertSame('DUPONT', $this->Users->get(1)->lastname);
+        $this->assertSame('Utilisateur', $this->Users->get(2)->firstname);
+        $this->assertSame('Test', $this->Users->get(2)->lastname);
     }
 
     public function testLeFinderAssistantsForDepartmentExclutLesComptesIneligibles(): void

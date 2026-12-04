@@ -22,6 +22,24 @@ final class UsersActions
         );
     }
 
+    /** @return \App\View\Action\UiAction Commande d’échange groupé des prénoms et des noms. */
+    public static function swapNames(): UiAction
+    {
+        return new UiAction(
+            UiAction::TYPE_BUTTON,
+            __('Échanger prénom/nom'),
+            'fa-right-left',
+            '#',
+            'swapNames',
+            'Users',
+            [
+                'class' => 'btn btn-outline-primary',
+                'id' => 'swap-user-names',
+                'disabled' => true,
+            ],
+        );
+    }
+
     /**
      * @param \App\Model\Entity\User $user Utilisateur à modifier.
      * @return \App\View\Action\UiAction Commande d'édition contextuelle.

@@ -10,6 +10,8 @@ use Cake\Datasource\EntityInterface;
 /** Présente les erreurs de validation ORM sans dépendre du canal Web ou API. */
 final class ValidationErrorPresenter
 {
+    private const REQUEST_FIELD_LABELS = ['Users' => ['user_ids' => 'Utilisateurs sélectionnés']];
+
     private FieldMetadataProviderInterface $metadata;
 
     /** @param \App\Service\Metadata\FieldMetadataProviderInterface|null $metadata Fournisseur injectable. */
@@ -65,7 +67,7 @@ final class ValidationErrorPresenter
     {
         $field = implode('.', $path);
         $name = (string)end($path);
-        $label = $this->metadata->label($resource, $name);
+        $label = self::REQUEST_FIELD_LABELS[$resource][$name] ?? $this->metadata->label($resource, $name);
         if ($label === $name) {
             $label = __('Champ non répertorié ({0})', $name);
         }

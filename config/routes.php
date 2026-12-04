@@ -103,6 +103,7 @@ return function (RouteBuilder $routes): void {
 
         // Routes spécifiques pour l'API Users
         $builder->connect('/users/get-form-schema', ['controller' => 'Users', 'action' => 'getFormSchema', '_ext' => 'json']);
+        $builder->post('/users/swap-names', ['controller' => 'Users', 'action' => 'swapNames', '_ext' => 'json']);
         $builder->connect('/users/bulk-departments', ['controller' => 'Users', 'action' => 'bulkDepartments', '_ext' => 'json']);
         $builder->connect('/users/bulk-departments-tree', ['controller' => 'Users', 'action' => 'bulkDepartmentsTree', '_ext' => 'json']);
         $builder->connect('/users/bulk-departments-users', ['controller' => 'Users', 'action' => 'bulkDepartmentsUsers', '_ext' => 'json']);

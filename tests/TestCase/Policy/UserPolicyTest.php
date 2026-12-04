@@ -62,6 +62,13 @@ class UserPolicyTest extends TestCase
         $this->assertTrue($this->policy->canView($administrator, $target));
     }
 
+    public function testLEchangeDesNomsEstReserveAuSuperAdministrateur(): void
+    {
+        $this->assertFalse($this->policy->canSwapNames($this->identity([])));
+        $this->assertFalse($this->policy->canSwapNames(new User(['role_id' => User::ROLE_ADMIN])));
+        $this->assertTrue($this->policy->canSwapNames(new User(['issuperuser' => true])));
+    }
+
     public function testLesActionsRefusentUneIdentiteInvalideEtLesCasLimites(): void
     {
         $identity = $this->createStub(IdentityInterface::class);

@@ -12,12 +12,17 @@ use App\Service\UserRoleAuthorizationService;
 use Cake\Event\EventInterface;
 use Cake\Http\Exception\BadRequestException;
 use Cake\Http\Exception\ForbiddenException;
+use Cake\Http\Exception\InternalErrorException;
 use Cake\Http\Exception\NotFoundException;
 use Cake\Http\Exception\UnprocessableContentException;
 use Cake\Http\Response;
 use Cake\Log\Log;
+use Cake\ORM\Exception\PersistenceFailedException;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
+use DomainException;
+use PDOException;
+use stdClass;
 
 /**
  * Class UsersController (API)
@@ -137,6 +142,38 @@ class UsersController extends AppController
         }
 
         return $this->validationErrorResponse($user, 'Users');
+    }
+
+    /**
+     * Permute les noms des comptes sélectionnés via POST /api/users/swap-names.json.
+     *
+     * @return \Cake\Http\Response Réponse JSON avec le nombre de comptes traités.
+     */
+    public function swapNames(): Response
+    {
+        $this->request->allowMethod(['post']);
+        $this->Authorization->authorize($this->Users->newEmptyEntity(), 'swapNames');
+
+        // Le parseur global convertit aussi les objets JSON à clés numériques en tableaux PHP.
+        $payload = json_decode((string)$this->request->getBody());
+
+        try {
+            $count = $this->Users->swapNames($payload instanceof stdClass ? $payload->user_ids ?? null : null);
+        } catch (DomainException $exception) {
+            $selection = $this->Users->newEmptyEntity()->setError('user_ids', $exception->getMessage());
+
+            return $this->validationErrorResponse($selection, 'Users');
+        } catch (PersistenceFailedException $exception) {
+            return $this->validationErrorResponse($exception->getEntity(), 'Users');
+        } catch (PDOException $exception) {
+            throw new InternalErrorException(__('Impossible de permuter les noms des utilisateurs.'), null, $exception);
+        }
+
+        return $this->response->withType('application/json')->withStringBody((string)json_encode([
+            'success' => true,
+            'message' => __('Les noms des utilisateurs sélectionnés ont été permutés.'),
+            'users_count' => $count,
+        ], JSON_UNESCAPED_UNICODE));
     }
 
     /**

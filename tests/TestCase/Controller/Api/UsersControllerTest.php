@@ -5,9 +5,11 @@ namespace App\Test\TestCase\Controller\Api;
 
 use App\Http\HttpStatusCode;
 use App\Model\Entity\User;
+use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use DateTime;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @link \App\Controller\Api\UsersController
@@ -47,6 +49,147 @@ class UsersControllerTest extends TestCase
         $this->assertHeaderContains('Content-Type', 'application/json');
         $body = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertTrue($body['data'][0]['is_manageable']);
+    }
+
+    public function testLaPermutationDesNomsEstReserveeAuxSuperadministrateurs(): void
+    {
+        $this->posterPermutationDesNoms('{"user_ids":[2]}', false);
+
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
+        $user = $this->getTableLocator()->get('Users')->get(2);
+        $this->assertSame('Utilisateur', $user->get('firstname'));
+        $this->assertSame('Test', $user->get('lastname'));
+    }
+
+    #[DataProvider('listesUtilisateursInvalides')]
+    public function testLaPermutationDesNomsRefuseUneListeInvalide(string $json): void
+    {
+        $this->posterPermutationDesNoms($json);
+
+        $this->verifierErreurDeSelection();
+        $user = $this->getTableLocator()->get('Users')->get(2);
+        $this->assertSame('Utilisateur', $user->get('firstname'));
+        $this->assertSame('Test', $user->get('lastname'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function listesUtilisateursInvalides(): array
+    {
+        return [
+            'champ absent' => ['{}'],
+            'liste vide' => ['{"user_ids":[]}'],
+            'valeur isolée' => ['{"user_ids":2}'],
+            'objet' => ['{"user_ids":{"0":2}}'],
+            'chaîne numérique' => ['{"user_ids":["2"]}'],
+            'nombre décimal' => ['{"user_ids":[2.0]}'],
+            'identifiant nul' => ['{"user_ids":[0]}'],
+            'identifiant négatif' => ['{"user_ids":[-2]}'],
+            'identifiant booléen' => ['{"user_ids":[true]}'],
+            'doublon' => ['{"user_ids":[2,2]}'],
+        ];
+    }
+
+    public function testLaPermutationEchangeEtNormaliseLesNomsDesUtilisateurs(): void
+    {
+        $users = $this->getTableLocator()->get('Users');
+        $users->updateAll(['firstname' => '  JEAN-PAUL ', 'lastname' => " D'ARC  "], ['id' => 2]);
+
+        $this->posterPermutationDesNoms('{"user_ids":[2]}');
+
+        $this->assertResponseOk();
+        $this->assertHeaderContains('Content-Type', 'application/json');
+        $body = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertTrue($body['success']);
+        $this->assertIsString($body['message']);
+        $this->assertSame(1, $body['users_count']);
+        $user = $users->get(2);
+        $this->assertSame("D'Arc", $user->get('firstname'));
+        $this->assertSame('Jean-Paul', $user->get('lastname'));
+    }
+
+    #[DataProvider('apostrophesUnicode')]
+    public function testLaPermutationConserveLApostropheEtNormaliseLaLettreSuivante(string $apostrophe): void
+    {
+        $users = $this->getTableLocator()->get('Users');
+        $users->updateAll(['lastname' => "D{$apostrophe}ARC"], ['id' => 2]);
+
+        $this->posterPermutationDesNoms('{"user_ids":[2]}');
+
+        $this->assertResponseOk();
+        $this->assertSame("D{$apostrophe}Arc", $users->get(2)->get('firstname'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function apostrophesUnicode(): array
+    {
+        return [
+            'lettre modificative U+02BC' => ["\u{02BC}"],
+            'apostrophe typographique U+2019' => ["\u{2019}"],
+            'apostrophe pleine chasse U+FF07' => ["\u{FF07}"],
+        ];
+    }
+
+    public function testLaPermutationAccepteLesComptesDesactivesEtPreserveLesValeursVidesEtNulles(): void
+    {
+        $users = $this->getTableLocator()->get('Users');
+        $users->updateAll(['firstname' => '', 'lastname' => null], ['id' => 1]);
+        $users->updateAll(['firstname' => ' ÉLISE MArIE ', 'lastname' => ''], ['id' => 2]);
+
+        $this->posterPermutationDesNoms('{"user_ids":[1,2]}');
+
+        $this->assertResponseOk();
+        $body = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(2, $body['users_count']);
+        $disabledUser = $users->get(1);
+        $this->assertNotNull($disabledUser->get('deleted'));
+        $this->assertNull($disabledUser->get('firstname'));
+        $this->assertSame('', $disabledUser->get('lastname'));
+        $activeUser = $users->get(2);
+        $this->assertSame('', $activeUser->get('firstname'));
+        $this->assertSame('Élise Marie', $activeUser->get('lastname'));
+    }
+
+    public function testLaPermutationRejetteToutLeLotSiUnUtilisateurEstAbsent(): void
+    {
+        $this->posterPermutationDesNoms('{"user_ids":[2,999]}');
+
+        $this->verifierErreurDeSelection();
+        $user = $this->getTableLocator()->get('Users')->get(2);
+        $this->assertSame('Utilisateur', $user->get('firstname'));
+        $this->assertSame('Test', $user->get('lastname'));
+    }
+
+    /** Envoie la requête JSON avec le même mécanisme CSRF que la grille. */
+    private function posterPermutationDesNoms(string $json, bool $superuser = true): void
+    {
+        $this->session(['Auth' => new User([
+            'id' => $superuser ? 1 : 2,
+            'issuperuser' => $superuser,
+            'role_id' => User::ROLE_ADMIN,
+        ])]);
+        $token = (new CsrfProtectionMiddleware())->createToken();
+        $this->cookie('csrfToken', $token);
+        $this->configRequest(['headers' => [
+            'Accept' => 'application/json',
+            'Content-Type' => 'application/json',
+            'X-CSRF-Token' => $token,
+        ]]);
+
+        $this->post('/api/users/swap-names.json', $json);
+    }
+
+    /** Vérifie le contrat des erreurs de validation de sélection. */
+    private function verifierErreurDeSelection(): void
+    {
+        $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
+        $this->assertHeaderContains('Content-Type', 'application/json');
+        $body = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertFalse($body['success']);
+        $this->assertIsString($body['message']);
+        $this->assertCount(1, $body['errors']);
+        $this->assertSame('user_ids', $body['errors'][0]['field']);
+        $this->assertSame('Utilisateurs sélectionnés', $body['errors'][0]['label']);
+        $this->assertNotEmpty($body['errors'][0]['reason']);
     }
 
     public function testLeFiltreAdminOuiRetourneUniquementLesSuperadministrateurs(): void

@@ -81,11 +81,14 @@ export class TabulatorFactory {
      * Fabrique dédiée à la configuration de la grille des Utilisateurs (USERS).
      * @static
      * @param {string} selector - Le sélecteur CSS cible.
+     * @param {boolean} allowSelection - Affiche les cases de sélection pour l’échange groupé.
+     * @param {((details: Object) => boolean)|null} ajaxErrorHandler Handler contextuel des erreurs Ajax.
      * @returns {Tabulator} L'instance finale de la grille Tabulator.
      */
-    static createUsersGrid(selector) {
-        return this._createActionGrid(selector)
+    static createUsersGrid(selector, allowSelection = false, ajaxErrorHandler = null) {
+        const builder = this._createActionGrid(selector)
             .setAjaxSource('/api/users.json')
+            .setAjaxErrorHandler(ajaxErrorHandler)
             .setController('users')
             .addActions(['impersonate'])
             // .disablePagination() // < --- SUPPRIMÉ : On veut conserver les 20 lignes!
@@ -106,8 +109,32 @@ export class TabulatorFactory {
                 ColumnsFactory.boolean("issuperuser", "Admin."),
                 // ColumnsFactory.dateRange("created", "Date d'inscription"),
                 // ColumnsFactory.dateRange("modified", "Dernière modification")
-            ])
-            .build();
+            ]);
+
+        if (allowSelection) {
+            builder.addOptions({
+                selectableRows: 'highlight',
+                rowHeader: {
+                    formatter: 'rowSelection',
+                    headerSort: false,
+                    resizable: false,
+                    frozen: true,
+                    responsive: 0,
+                    hozAlign: 'center',
+                    width: 40,
+                },
+                rowFormatter(row) {
+                    formatUserReadOnlyRow(row);
+                    const checkbox = row.getElement().querySelector('.tabulator-row-header input[type="checkbox"]');
+                    if (checkbox) {
+                        checkbox.setAttribute('aria-label', 'Sélectionner cet utilisateur');
+                        checkbox.ondblclick = (event) => event.stopPropagation();
+                    }
+                },
+            });
+        }
+
+        return builder.build();
     }
 
     /**
