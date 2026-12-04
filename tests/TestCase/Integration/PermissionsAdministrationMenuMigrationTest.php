@@ -39,11 +39,11 @@ final class PermissionsAdministrationMenuMigrationTest extends TestCase
         $migration->up();
         $migration->up();
 
-        $permissionMenu = $menus->find()->where(['url' => '/permissions'])->firstOrFail();
+        $permissionMenu = $menus->find()->where(['url' => 'permissions'])->firstOrFail();
         $parent = $menus->get($permissionMenu->get('parent_id'));
         self::assertSame('Administration', $parent->get('name'));
         self::assertSame(3, (int)$permissionMenu->get('required_permission_id'));
-        self::assertSame(1, $menus->find()->where(['url' => '/permissions'])->count());
+        self::assertSame(1, $menus->find()->where(['url' => 'permissions'])->count());
         self::assertSame(
             [1],
             $roleMenus->find()->where(['menu_id' => $permissionMenu->get('id')])

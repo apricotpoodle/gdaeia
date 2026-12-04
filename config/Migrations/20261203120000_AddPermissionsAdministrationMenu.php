@@ -13,7 +13,7 @@ final class AddPermissionsAdministrationMenu extends BaseMigration
 
     private const MENU_NAME = 'Permissions';
 
-    private const MENU_URL = '/permissions';
+    private const MENU_URL = 'permissions';
 
     public function up(): void
     {
