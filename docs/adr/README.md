@@ -5,7 +5,7 @@ Ce répertoire centralise les décisions d'architecture (ADR) structurant l'appl
 
 ---
 
-## Index Général des Décisions d'Architecture (ADR 0001 à 0079)
+## Index Général des Décisions d'Architecture (ADR 0001 à 0081)
 
 | Référence | Sujet Technique / Décision | Statut | Fichier Source |
 | :--- | :--- | :---: | :--- |
@@ -89,6 +89,7 @@ Ce répertoire centralise les décisions d'architecture (ADR) structurant l'appl
 | **ADR 0078** | Paramétrer les champs réinitialisés à la duplication | **Proposé** | [`0078-parametrer-champs-reinitialises-duplication.md`](./0078-parametrer-champs-reinitialises-duplication.md) |
 | **ADR 0079** | Export PDF groupé des Applicationforms | **Proposé** | [`0079-export-pdf-groupe-applicationforms.md`](./0079-export-pdf-groupe-applicationforms.md) |
 | **ADR 0080** | Centraliser les statuts HTTP | **Proposé** | [`0080-centraliser-statuts-http.md`](./0080-centraliser-statuts-http.md) |
+| **ADR 0081** | Permissions liées à l'assistante de DAE | **Proposé** | [`0081-permissions-assistante-dae.md`](./0081-permissions-assistante-dae.md) |
 
 ---
 
