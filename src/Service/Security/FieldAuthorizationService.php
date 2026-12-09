@@ -60,6 +60,18 @@ class FieldAuthorizationService
         return $schema;
     }
 
+    /**
+     * Une matrice vide laisse le champ modifiable. Une matrice configurée masque les champs omis.
+     *
+     * @param array<string, string> $fieldSchema Matrice de la ressource pour le rôle courant.
+     */
+    public static function fieldAccessLevel(array $fieldSchema, string $field): string
+    {
+        return $fieldSchema === []
+            ? FieldAuthorization::ACCESS_LEVEL_EDIT
+            : ($fieldSchema[$field] ?? FieldAuthorization::ACCESS_LEVEL_NONE);
+    }
+
     /** Vérifie une autorisation de zone fonctionnelle pour une entité donnée. */
     public function canEditSection(IdentityInterface $identity, string $resource, string $section): bool
     {
@@ -93,7 +105,7 @@ class FieldAuthorizationService
         }
 
         foreach ($data as $field => $value) {
-            $access = $fieldSchema[$field] ?? FieldAuthorization::ACCESS_LEVEL_NONE;
+            $access = self::fieldAccessLevel($fieldSchema, (string)$field);
 
             if ($access !== FieldAuthorization::ACCESS_LEVEL_EDIT) {
                 unset($data[$field]);

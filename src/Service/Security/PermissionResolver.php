@@ -14,6 +14,8 @@ final class PermissionResolver
     public const SCOPE_ASSIGNED = 'assigned';
     public const SCOPE_ALL = 'all';
     public const SCOPE_UNSCOPED = 'unscoped';
+    public const READ_AS_ASSISTANT = 'applicationforms.read_as_assistant';
+    public const UPDATE_AS_ASSISTANT = 'applicationforms.update_as_assistant';
     public const SCOPE_TYPES = [self::SCOPE_SELF, self::SCOPE_ASSIGNED, self::SCOPE_ALL, self::SCOPE_UNSCOPED];
 
     /** @param array<string, list<string>>|null $grants Null utilise les attributions persistées. */

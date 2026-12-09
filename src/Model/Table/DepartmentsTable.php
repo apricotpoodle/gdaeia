@@ -94,12 +94,26 @@ class DepartmentsTable extends AppTable
      */
     public function findVisibleTo(SelectQuery $query, User $user): SelectQuery
     {
-        $query = parent::findVisibleTo($query, $user);
         $permissions = new PermissionResolver();
         if ($permissions->allows($user, 'departments.read', PermissionResolver::SCOPE_ALL)) {
-            return $query;
+            return parent::findVisibleTo($query, $user);
         }
 
+        return $this->findForApplicationform($query, $user);
+    }
+
+    /**
+     * Services actifs utilisables pour une DAE selon les rattachements directs.
+     *
+     * @param \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface> $query
+     * @return \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface>
+     */
+    public function findForApplicationform(SelectQuery $query, User $user): SelectQuery
+    {
+        $query = parent::findVisibleTo($query, $user);
+        if ($user->isSuperUser()) {
+            return $query;
+        }
         $userDepartmentsTable = TableRegistry::getTableLocator()->get('UserDepartments');
         $myDepartmentIds = $userDepartmentsTable->find('departmentsOf', user: $user);
 
@@ -169,9 +183,12 @@ class DepartmentsTable extends AppTable
      * @param \App\Model\Entity\User $user
      * @return \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface>
      */
-    public function findTreeThreadedVisibleTo(SelectQuery $query, User $user): SelectQuery
-    {
-        return $this->find('visibleTo', user: $user)
+    public function findTreeThreadedVisibleTo(
+        SelectQuery $query,
+        User $user,
+        bool $forApplicationform = false,
+    ): SelectQuery {
+        return $query->find($forApplicationform ? 'forApplicationform' : 'visibleTo', user: $user)
             ->find('threaded')
             ->orderBy(['Departments.lft' => 'ASC']);
     }
@@ -247,10 +264,10 @@ class DepartmentsTable extends AppTable
      * @param \App\Model\Entity\User $user
      * @return list<array{value: int, name: string, children?: list<array<string, mixed>>}> Structure [{value, name, children}, ...]
      */
-    public function findTreeSelectFormat(User $user): array
+    public function findTreeSelectFormat(User $user, bool $forApplicationform = false): array
     {
         /** @var iterable<\App\Model\Entity\Department> $nodes */
-        $nodes = $this->find('treeThreadedVisibleTo', user: $user)->all();
+        $nodes = $this->find('treeThreadedVisibleTo', user: $user, forApplicationform: $forApplicationform)->all();
 
         return $this->formatForTreeSelect($nodes);
     }

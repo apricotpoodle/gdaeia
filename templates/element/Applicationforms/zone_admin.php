@@ -8,13 +8,17 @@
  * @var \App\Model\Entity\Applicationform $applicationform
  * @var bool $canLoadCgrConfig
  * @var array<int, string> $collaborators
- * @var array<int, string> $assistants
- * @var int $assistantDefaultId
+ * @var array{access: string, displayName?: ?string, options?: array<int|string, string>, defaultId?: int, selectedId?: ?int} $assistantField
  * @var list<\App\Model\Entity\User> $departmentManagers
+ * @var array<string, string> $fieldSchema
  * @var bool $canEditAdmin
  * @var bool|null $circuitLocked
  */
 
+$assistantOptionsUrl = '/api/applicationforms/assistants-for-department.json';
+if (!$applicationform->isNew()) {
+    $assistantOptionsUrl .= '?applicationform_id=' . (int)$applicationform->id;
+}
 $isLegacyCandidateName = !$applicationform->isNew()
     && (int)$applicationform->get('collaborator_id') === 0
     && trim((string)$applicationform->get('applicant_first_name')) === ''
@@ -44,31 +48,40 @@ $isLegacyCandidateName = !$applicationform->isNew()
                 <?= $this->Form->hidden('department_id', ['id' => 'department-id']) ?>
             </div>
 
-            <div class="col-md-6">
-                <div id="assistant-select-wrapper">
-                    <?= $this->Form->control('assistant_id', [
-                        'label' => __('Assistante'),
-                        'options' => $assistants ?? [],
-                        'empty' => __('-- Sélectionner --'),
-                        'class' => 'form-select form-select-sm',
-                        'disabled' => !$canEditAdmin || (int)$applicationform->get('department_id') < 1,
-                        'data-assistants-url' => '/api/applicationforms/assistants-for-department.json',
-                        'data-default-assistant-id' => (string)($assistantDefaultId ?? ''),
-                        'data-can-edit' => $canEditAdmin ? 'true' : 'false',
+            <?php if ($assistantField['access'] === 'EDIT'): ?>
+                <div class="col-md-6">
+                    <div id="assistant-select-wrapper">
+                        <?= $this->Form->control('assistant_id', [
+                            'label' => __('Assistante'),
+                            'options' => $assistantField['options'],
+                            'val' => $assistantField['selectedId'] ?? '',
+                            'empty' => __('-- Sélectionner --'),
+                            'class' => 'form-select form-select-sm',
+                            'disabled' => (int)$applicationform->get('department_id') < 1,
+                            'data-assistants-url' => $assistantOptionsUrl,
+                            'data-default-assistant-id' => (string)$assistantField['defaultId'],
+                            'data-can-edit' => 'true',
+                        ]) ?>
+                    </div>
+                    <?= $this->Form->hidden('assistant_id', [
+                        'id' => 'assistant-single-id',
+                        'val' => $assistantField['selectedId'] ?? '',
+                        'disabled' => true,
                     ]) ?>
+                    <div id="assistant-options-single" class="form-text text-info" role="status" aria-live="polite" hidden></div>
+                    <div id="assistant-options-empty" class="form-text text-warning" hidden>
+                        <?= __('Aucune assistante éligible pour ce département.') ?>
+                    </div>
+                    <div id="assistant-options-error" class="form-text text-danger" hidden>
+                        <?= __('La liste des assistantes n’a pas pu être chargée.') ?>
+                    </div>
                 </div>
-                <?= $this->Form->hidden('assistant_id', [
-                    'id' => 'assistant-single-id',
-                    'disabled' => true,
+            <?php elseif ($assistantField['access'] === 'VIEW'): ?>
+                <?= $this->element('Applicationforms/display_field', [
+                    'label' => __('Assistante'),
+                    'value' => $assistantField['displayName'],
                 ]) ?>
-                <div id="assistant-options-single" class="form-text text-info" role="status" aria-live="polite" hidden></div>
-                <div id="assistant-options-empty" class="form-text text-warning" hidden>
-                    <?= __('Aucune assistante éligible pour ce département.') ?>
-                </div>
-                <div id="assistant-options-error" class="form-text text-danger" hidden>
-                    <?= __('La liste des assistantes n’a pas pu être chargée.') ?>
-                </div>
-            </div>
+            <?php endif; ?>
 
             <div class="col-md-6">
                 <label class="form-label"><?= __('Responsables du département') ?></label>

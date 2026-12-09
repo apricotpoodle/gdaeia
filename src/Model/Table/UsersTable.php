@@ -5,6 +5,7 @@ namespace App\Model\Table;
 
 use App\Model\Entity\User;
 use App\Service\Security\PermissionResolver;
+use Cake\Database\Expression\IdentifierExpression;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -264,15 +265,14 @@ class UsersTable extends Table
     /**
      * Liste les demandeurs actifs explicitement associés à un département.
      *
-     * La visibilité de l'opérateur se compose avec ce finder via
-     * `find('visibleTo', user: $operator)` lorsque le contexte le nécessite.
-     *
      * @param \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface> $query
-     * @param int $departmentId Identifiant du département sélectionné.
+     * @param \Cake\Database\Expression\IdentifierExpression|int $departmentId Département ou colonne de la DAE.
      * @return \Cake\ORM\Query\SelectQuery<\Cake\Datasource\EntityInterface>
      */
-    public function findAssistantsForDepartment(SelectQuery $query, int $departmentId): SelectQuery
-    {
+    public function findAssistantsForDepartment(
+        SelectQuery $query,
+        int|IdentifierExpression $departmentId,
+    ): SelectQuery {
         return $query
             ->where([
                 'Users.role_id' => User::ROLE_DEMANDEUR,

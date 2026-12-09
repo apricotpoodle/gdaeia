@@ -221,7 +221,9 @@ class ApplicationformsControllerTest extends TestCase
 
     public function testLaCreationApiRefuseLaPeriodeHorairePourUneNouvelleDae(): void
     {
-        ConnectionManager::get('test')->update('periods', [
+        $connection = ConnectionManager::get('test');
+        $connection->update('departments', ['deleted' => null], ['id' => 1]);
+        $connection->update('periods', [
             'code' => Period::CODE_EUR_PER_HOUR,
             'deleted' => null,
         ], ['id' => 1]);
@@ -313,6 +315,7 @@ class ApplicationformsControllerTest extends TestCase
     {
         $this->prepareCapturedEmails();
         $connection = ConnectionManager::get('test');
+        $connection->update('departments', ['deleted' => null], ['id' => 1]);
         $connection->update('users', ['email' => 'auteur@example.test', 'deleted' => null], ['id' => 1]);
         $connection->update('users', ['email' => 'responsable@example.test', 'deleted' => null], ['id' => 2]);
         $connection->insert('department_managers', ['department_id' => 1, 'user_id' => 2]);
@@ -390,6 +393,7 @@ class ApplicationformsControllerTest extends TestCase
     public function testUneCreationRejeteeAvecZeroNEnvoiePasDeCourriel(): void
     {
         $this->prepareCapturedEmails();
+        ConnectionManager::get('test')->update('departments', ['deleted' => null], ['id' => 1]);
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
         $this->enableCsrfToken();
 
@@ -509,6 +513,7 @@ class ApplicationformsControllerTest extends TestCase
 
     public function testLEditionApiRefuseUneAssistanteNonDemandeuse(): void
     {
+        ConnectionManager::get('test')->update('departments', ['deleted' => null], ['id' => 1]);
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
         $this->enableCsrfToken();
 
@@ -540,7 +545,7 @@ class ApplicationformsControllerTest extends TestCase
         ]);
 
         $this->assertResponseCode(HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY);
-        $this->assertResponseContains('"field":"assistant_id"');
+        $this->assertResponseContains('"field":"department_id"');
         $applicationform = TableRegistry::getTableLocator()->get('Applicationforms')->get(1);
         $this->assertSame(2, (int)$applicationform->get('department_id'));
     }

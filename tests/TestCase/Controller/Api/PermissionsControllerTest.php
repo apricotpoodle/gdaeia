@@ -37,7 +37,7 @@ final class PermissionsControllerTest extends TestCase
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         self::assertTrue($payload['success']);
         self::assertArrayNotHasKey('last_page', $payload);
-        self::assertEqualsCanonicalizing(range(1, 42), array_column($payload['data'], 'id'));
+        self::assertEqualsCanonicalizing(range(1, 44), array_column($payload['data'], 'id'));
         $permission = array_column($payload['data'], null, 'code')['applicationforms.read'];
         self::assertSame('applicationforms', $permission['resource']);
         self::assertSame('read', $permission['action']);
@@ -237,7 +237,7 @@ final class PermissionsControllerTest extends TestCase
 
         $this->assertResponseOk();
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
-        self::assertSame(42, $payload['last_page'] ?? null);
+        self::assertSame(44, $payload['last_page'] ?? null);
         self::assertCount(1, $payload['data']);
         self::assertSame([], $payload['data'][0]['role_permissions']);
     }
@@ -257,7 +257,7 @@ final class PermissionsControllerTest extends TestCase
         $this->assertResponseOk();
         $payload = (array)json_decode((string)$this->_response->getBody(), true);
         self::assertTrue($payload['success']);
-        self::assertEqualsCanonicalizing(range(1, 42), array_column($payload['data'], 'id'));
+        self::assertEqualsCanonicalizing(range(1, 44), array_column($payload['data'], 'id'));
         $permissions = array_column($payload['data'], null, 'code');
         $lectureDemandes = $permissions['applicationforms.read'];
         self::assertEqualsCanonicalizing(

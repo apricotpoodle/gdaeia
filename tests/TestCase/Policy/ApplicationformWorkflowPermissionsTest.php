@@ -55,6 +55,19 @@ final class ApplicationformWorkflowPermissionsTest extends TestCase
         parent::tearDown();
     }
 
+    public function testLaLectureCommeAssistanteOuvreLaListeSansPermissionGenerique(): void
+    {
+        $assistant = new User(['id' => 158, 'role_id' => User::ROLE_DEMANDEUR]);
+        $policy = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.read_as_assistant' => ['unscoped'],
+        ]));
+        $this->assertTrue($policy->canIndex($assistant));
+        $editOnly = new ApplicationformPolicy(new PermissionResolver([
+            'applicationforms.update_as_assistant' => ['unscoped'],
+        ]));
+        $this->assertFalse($editOnly->canIndex($assistant));
+    }
+
     /** @return array<string, array{string, string}> */
     public static function workflowActions(): array
     {

@@ -491,7 +491,7 @@ class ApplicationformsController extends AppController
         $usersTable = TableRegistry::getTableLocator()->get('Users');
 
         // Application systématique du finder 'visibleTo' avec l'utilisateur courant (ADR 0041)
-        $departments = $departmentsTable->findTreeSelectFormat($currentUser);
+        $departments = $departmentsTable->findTreeSelectFormat($currentUser, forApplicationform: true);
 
         $contracttypes = $contracttypesTable
             ->find('visibleTo', user: $currentUser)
@@ -571,7 +571,17 @@ class ApplicationformsController extends AppController
     public function assistantsForDepartment(): void
     {
         $this->request->allowMethod(['get']);
-        $this->Authorization->authorize($this->Applicationforms->newEmptyEntity(), 'add');
+        $formId = $this->request->getQuery('applicationform_id');
+        if ($formId === null) {
+            $form = $this->Applicationforms->newEmptyEntity();
+        } else {
+            $formId = filter_var($formId, FILTER_VALIDATE_INT);
+            if ($formId === false || $formId < 1) {
+                throw new UnprocessableContentException(__('La demande sélectionnée est invalide.'));
+            }
+            $form = $this->Applicationforms->get($formId);
+        }
+        $this->Authorization->authorize($form, 'selectAssistant');
         $departmentId = filter_var($this->request->getQuery('department_id'), FILTER_VALIDATE_INT);
         if ($departmentId === false || $departmentId < 1) {
             throw new UnprocessableContentException(__('Le département sélectionné est invalide.'));
@@ -579,22 +589,10 @@ class ApplicationformsController extends AppController
 
         /** @var \App\Model\Entity\User $operator */
         $operator = $this->request->getAttribute('identity')->getOriginalData();
-        $departments = TableRegistry::getTableLocator()->get('Departments');
-        $department = $departments->find('visibleTo', user: $operator)
-            ->where(['Departments.id' => $departmentId])
-            ->first();
-        if ($department === null) {
+        $assistantOptions = $this->Applicationforms->assistantOptions($departmentId, $operator);
+        if ($assistantOptions === null) {
             throw new NotFoundException(__('Le département demandé est introuvable.'));
         }
-
-        /** @var \App\Model\Table\UsersTable $users */
-        $users = TableRegistry::getTableLocator()->get('Users');
-        $assistantOptions = $users->find('assistantsForDepartment', departmentId: (int)$departmentId)
-            ->find('visibleTo', user: $operator)
-            ->orderByAsc('Users.firstname')
-            ->orderByAsc('Users.lastname')
-            ->find('list', keyField: 'id', valueField: 'display_name')
-            ->toArray();
         $data = [];
         foreach ($assistantOptions as $id => $displayName) {
             $data[] = ['id' => (int)$id, 'display_name' => (string)$displayName];
@@ -714,7 +712,7 @@ class ApplicationformsController extends AppController
         $filteredData[Applicationform::FIELD_USER_ID] = $user->get(User::FIELD_ID);
 
         $applicationform = $this->Applicationforms->patchEntity($applicationform, $filteredData);
-        $this->Applicationforms->validateAssistantVisibility($applicationform, $user);
+        $this->Applicationforms->validateOperatorDepartment($applicationform, $user, $filteredData);
 
         if ($this->Applicationforms->save($applicationform)) {
             (new ApplicationformZeroWorkingDaysNotifier())->notify($applicationform);
@@ -877,44 +875,47 @@ class ApplicationformsController extends AppController
     {
         $this->request->allowMethod(['post', 'put', 'patch']);
 
-        $applicationform = $this->Applicationforms->get($id);
-        $this->Authorization->authorize($applicationform, 'edit');
-
-        $identity = $this->request->getAttribute('identity');
-        $filteredData = $this->authorizedRequestData('Applicationforms');
-
-        $activeRun = $this->fetchTable('ValidationWorkflowRuns')->find()
-            ->where([
-                ValidationWorkflowRun::FIELD_APPLICATIONFORM_ID => $applicationform->get(Applicationform::FIELD_ID),
-                'state' => 'en_attente',
-            ])->first();
-        $applicationform = $this->Applicationforms->patchEntity($applicationform, $filteredData);
         /** @var \App\Model\Entity\User $operator */
-        $operator = $identity->getOriginalData();
-        $this->Applicationforms->validateAssistantVisibility($applicationform, $operator);
-        $hasChanges = $applicationform->isDirty();
-
-        if ($this->Applicationforms->save($applicationform)) {
+        $operator = $this->request->getAttribute('identity')->getOriginalData();
+        [$applicationform, $saved] = $this->Applicationforms->updateForOperator(
+            $id,
+            $this->authorizedRequestData('Applicationforms'),
+            $operator,
+            fn(Applicationform $form) => $this->Authorization->authorize($form, 'edit'),
+            fn(Applicationform $form) => $this->auditWorkflowEdit($form, $operator),
+        );
+        if ($saved) {
             (new ApplicationformZeroWorkingDaysNotifier())->notify($applicationform);
-            if ($activeRun !== null && $hasChanges) {
-                $this->fetchTable('Comments')->saveOrFail($this->fetchTable('Comments')->newEntity([
-                    'model' => 'Applicationforms',
-                    'foreign_key' => $applicationform->get(Applicationform::FIELD_ID),
-                    'type' => 'WORKFLOW_EDIT_AUDIT',
-                    'content' => __(
-                        'Modification pendant le cycle par {0} le {1}.',
-                        $operator->display_name,
-                        DateTime::now()->i18nFormat('dd/MM/yyyy HH:mm'),
-                    ),
-                    'user_id' => $operator->get(User::FIELD_ID),
-                ]));
-            }
 
             return $this->response->withType('application/json')
                 ->withStringBody((string)json_encode(['success' => true]));
         }
 
         return $this->validationErrorResponse($applicationform, 'Applicationforms');
+    }
+
+    /** Trace une modification effective pendant une étape active, dans la transaction de sauvegarde. */
+    private function auditWorkflowEdit(Applicationform $form, User $operator): void
+    {
+        $activeRun = $this->fetchTable('ValidationWorkflowRuns')->exists([
+            ValidationWorkflowRun::FIELD_APPLICATIONFORM_ID => $form->id,
+            'state' => ValidationWorkflowRun::STATE_PENDING,
+        ]);
+        if (!$activeRun) {
+            return;
+        }
+        $comments = $this->fetchTable('Comments');
+        $comments->saveOrFail($comments->newEntity([
+            'model' => 'Applicationforms',
+            'foreign_key' => $form->id,
+            'type' => 'WORKFLOW_EDIT_AUDIT',
+            'content' => __(
+                'Modification pendant le cycle par {0} le {1}.',
+                $operator->display_name,
+                DateTime::now()->i18nFormat('dd/MM/yyyy HH:mm'),
+            ),
+            'user_id' => $operator->id,
+        ]));
     }
 
     /**

@@ -5,10 +5,12 @@ namespace App\Controller;
 
 use App\Http\HttpStatusCode;
 use App\Model\Entity\Applicationform;
+use App\Model\Entity\FieldAuthorization;
 use App\Model\Entity\Period;
 use App\Model\Entity\User;
 use App\Service\ApplicationformZeroWorkingDaysNotifier;
 use App\Service\Pdf\ApplicationformPdfService;
+use App\Service\Security\FieldAuthorizationService;
 use App\Service\Workflow\ApplicationformValidationWorkflow;
 use Authorization\Exception\ForbiddenException;
 use Cake\Event\EventInterface;
@@ -263,7 +265,7 @@ class ApplicationformsController extends AppController
 
             // Attribution de l'utilisateur créateur
             $applicationform->set(Applicationform::FIELD_USER_ID, $currentUser->get(User::FIELD_ID));
-            $this->Applicationforms->validateAssistantVisibility($applicationform, $currentUser);
+            $this->Applicationforms->validateOperatorDepartment($applicationform, $currentUser, $data);
 
             if ($this->Applicationforms->save($applicationform)) {
                 (new ApplicationformZeroWorkingDaysNotifier())->notify($applicationform);
@@ -298,8 +300,7 @@ class ApplicationformsController extends AppController
         $collaborators = $this->Applicationforms->Users
             ->find('visibleTo', user: $currentUser)
             ->find('list', keyField: 'id', valueField: 'display_name')->toArray();
-        $assistants = $this->assistantOptionsFor($applicationform, $currentUser);
-        $assistantDefaultId = (int)$currentUser->get(User::FIELD_ID);
+        $assistantField = $this->assistantFieldFor($applicationform, $currentUser, $fieldSchema);
         $departmentManagers = [];
 
         $this->set(compact(
@@ -314,8 +315,7 @@ class ApplicationformsController extends AppController
             'budgetfeatures',
             'yesnos',
             'collaborators',
-            'assistants',
-            'assistantDefaultId',
+            'assistantField',
             'departmentManagers',
         ));
 
@@ -330,11 +330,6 @@ class ApplicationformsController extends AppController
      */
     public function edit(string $id): ?Response
     {
-        // 1. Chargement de l'entité
-        $applicationform = $this->Applicationforms->get($id, contain: ['Comments', 'Departments' => ['Managers']]);
-
-        // 2. Verrou d'autorisation strict (exécuté avant tout traitement)
-        $this->Authorization->authorize($applicationform, 'edit');
         /** @var \Authorization\IdentityInterface $identity */
         $identity = $this->request->getAttribute('identity');
         $canLoadCgrConfig = $identity->can('add', $this->Applicationforms->newEmptyEntity());
@@ -343,13 +338,14 @@ class ApplicationformsController extends AppController
 
         // 3. Traitement de la soumission POST / PUT / PATCH
         if ($this->request->is(['post', 'put', 'patch'])) {
-            $applicationform = $this->Applicationforms->patchEntity(
-                $applicationform,
+            [$applicationform, $saved] = $this->Applicationforms->updateForOperator(
+                $id,
                 $this->authorizedRequestData('Applicationforms'),
+                $currentUser,
+                fn(Applicationform $form) => $this->Authorization->authorize($form, 'edit'),
+                contain: ['Comments', 'Departments' => ['Managers']],
             );
-            $this->Applicationforms->validateAssistantVisibility($applicationform, $currentUser);
-
-            if ($this->Applicationforms->save($applicationform)) {
+            if ($saved) {
                 (new ApplicationformZeroWorkingDaysNotifier())->notify($applicationform);
                 $this->Flash->success(__(
                     'La demande de recrutement #{0} a été mise à jour avec succès.',
@@ -360,10 +356,18 @@ class ApplicationformsController extends AppController
             }
 
             $this->flashValidationErrors($applicationform, 'Applicationforms');
+            $persistedForm = $this->Applicationforms->get($id, contain: ['Assistants']);
+        } else {
+            $applicationform = $this->Applicationforms->get($id, contain: [
+                'Comments', 'Departments' => ['Managers'], 'Assistants',
+            ]);
+            $persistedForm = $applicationform;
         }
+        $this->Authorization->authorize($persistedForm, 'edit');
 
         // 4. Chargement des listes pour le rendu du formulaire
         $fieldSchema = $this->fieldAuthorizationSchema('Applicationforms');
+        $assistantField = $this->assistantFieldFor($applicationform, $currentUser, $fieldSchema, $persistedForm);
         $circuitLocked = $this->Applicationforms->isCircuitLocked($applicationform);
         if ($circuitLocked) {
             $fieldSchema[Applicationform::FIELD_CONTRACTTYPE_ID] = 'VIEW';
@@ -399,12 +403,11 @@ class ApplicationformsController extends AppController
             ->find('visibleTo', user: $currentUser)
             ->find('list', keyField: 'id', valueField: 'display_name')
             ->toArray();
-        $assistants = $this->assistantOptionsFor($applicationform, $currentUser);
-        $assistantDefaultId = (int)$currentUser->get(User::FIELD_ID);
         $departmentManagers = $applicationform->get('department')?->get('managers') ?? [];
 
         $this->set(compact(
             'applicationform',
+            'persistedForm',
             'canLoadCgrConfig',
             'fieldSchema',
             // 'departments',
@@ -416,8 +419,7 @@ class ApplicationformsController extends AppController
             'budgetfeatures',
             'yesnos',
             'collaborators',
-            'assistants',
-            'assistantDefaultId',
+            'assistantField',
             'departmentManagers',
             'circuitLocked',
         ));
@@ -426,43 +428,47 @@ class ApplicationformsController extends AppController
     }
 
     /**
-     * Charge les assistantes du département et conserve seulement une valeur éligible.
+     * Présente le champ selon son ACL et les droits sur la DAE enregistrée.
      *
-     * @param \App\Model\Entity\Applicationform $applicationform Demande affichée.
-     * @param \App\Model\Entity\User $operator Opérateur courant.
-     * @return array<int|string, string> Options d'assistantes éligibles.
+     * @param array<string, string> $fieldSchema Matrice de champs avant les restrictions du workflow.
+     * @return array{access: string, displayName?: ?string, options?: array<int|string, string>, defaultId?: int, selectedId?: ?int}
      */
-    private function assistantOptionsFor(Applicationform $applicationform, User $operator): array
-    {
-        $departmentId = (int)$applicationform->get(Applicationform::FIELD_DEPARTMENT_ID);
-        $options = [];
-        if ($departmentId > 0) {
-            /** @var array<int|string, string> $options */
-            $options = $this->Applicationforms->Users
-                ->find('assistantsForDepartment', departmentId: $departmentId)
-                ->find('visibleTo', user: $operator)
-                ->find('list', keyField: 'id', valueField: 'display_name')
-                ->toArray();
+    private function assistantFieldFor(
+        Applicationform $applicationform,
+        User $operator,
+        array $fieldSchema,
+        ?Applicationform $persistedForm = null,
+    ): array {
+        $access = FieldAuthorizationService::fieldAccessLevel($fieldSchema, Applicationform::FIELD_ASSISTANT_ID);
+        if (!in_array($access, [FieldAuthorization::ACCESS_LEVEL_EDIT, FieldAuthorization::ACCESS_LEVEL_VIEW], true)) {
+            return ['access' => FieldAuthorization::ACCESS_LEVEL_NONE];
         }
+        if (!$this->Authorization->can($persistedForm ?? $applicationform, 'selectAssistant')) {
+            return [
+                'access' => FieldAuthorization::ACCESS_LEVEL_VIEW,
+                'displayName' => $persistedForm?->assistant?->display_name,
+            ];
+        }
+
+        $departmentId = (int)$applicationform->get(Applicationform::FIELD_DEPARTMENT_ID);
+        $options = $departmentId > 0 ? ($this->Applicationforms->assistantOptions($departmentId, $operator) ?? []) : [];
 
         $submittedData = $this->request->getData();
         $assistantWasSubmitted = $this->request->is(['post', 'put', 'patch'])
             && array_key_exists(Applicationform::FIELD_ASSISTANT_ID, $submittedData);
         $assistantId = $applicationform->get(Applicationform::FIELD_ASSISTANT_ID);
-        if ($assistantId === null && !$assistantWasSubmitted) {
-            $assistantId = $operator->get(User::FIELD_ID);
-        }
-
         $operatorId = (int)$operator->get(User::FIELD_ID);
-        if ($assistantId !== null && array_key_exists((int)$assistantId, $options)) {
-            $applicationform->set(Applicationform::FIELD_ASSISTANT_ID, (int)$assistantId);
-        } elseif (!$assistantWasSubmitted && array_key_exists($operatorId, $options)) {
-            $applicationform->set(Applicationform::FIELD_ASSISTANT_ID, $operatorId);
-        } else {
-            $applicationform->set(Applicationform::FIELD_ASSISTANT_ID, null);
+        $selectedId = $assistantId !== null && isset($options[(int)$assistantId]) ? (int)$assistantId : null;
+        if ($selectedId === null && !$assistantWasSubmitted && isset($options[$operatorId])) {
+            $selectedId = $operatorId;
         }
 
-        return $options;
+        return [
+            'access' => FieldAuthorization::ACCESS_LEVEL_EDIT,
+            'options' => $options,
+            'selectedId' => $selectedId,
+            'defaultId' => $operatorId,
+        ];
     }
 
     /**

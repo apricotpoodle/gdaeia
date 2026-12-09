@@ -13,8 +13,7 @@
  * @var array<int, string> $budgetfeatures
  * @var array<int, string> $yesnos
  * @var array<int, string> $collaborators
- * @var array<int, string> $assistants
- * @var int $assistantDefaultId
+ * @var array $assistantField
  * @var list<\App\Model\Entity\User> $departmentManagers
  * @var array<string, string> $fieldSchema
  */
@@ -60,8 +59,7 @@ $this->Html->script('views/Applicationforms/salary-calculation', ['type' => 'mod
                     'applicationform' => $applicationform,
                     'canLoadCgrConfig' => $canLoadCgrConfig,
                     'collaborators' => $collaborators ?? [],
-                    'assistants' => $assistants ?? [],
-                    'assistantDefaultId' => $assistantDefaultId ?? 0,
+                    'assistantField' => $assistantField,
                     'departmentManagers' => $departmentManagers ?? [],
                     'fieldSchema' => $fieldSchema ?? [],
                     'canEditAdmin' => $identity->can('editZoneAdmin', $applicationform),

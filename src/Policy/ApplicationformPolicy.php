@@ -4,9 +4,11 @@ declare(strict_types=1);
 namespace App\Policy;
 
 use App\Model\Entity\Applicationform;
+use App\Model\Entity\FieldAuthorization;
 use App\Model\Entity\User;
 use App\Model\Entity\UserDepartment;
 use App\Model\Entity\ValidationWorkflowRun;
+use App\Service\Security\FieldAuthorizationService;
 use App\Service\Security\PermissionResolver;
 use App\Service\Workflow\ApplicationformValidationWorkflow;
 use Authorization\IdentityInterface;
@@ -34,7 +36,14 @@ class ApplicationformPolicy extends AppPolicy
     {
         $user = $this->getValidUser($identity);
 
-        return $user !== null && $this->permissions->allowsEntry($user, 'applicationforms.read');
+        return $user !== null && (
+            $this->permissions->allowsEntry($user, 'applicationforms.read')
+            || $this->permissions->allows(
+                $user,
+                PermissionResolver::READ_AS_ASSISTANT,
+                PermissionResolver::SCOPE_UNSCOPED,
+            )
+        );
     }
 
     /** L'accès à la synthèse des cycles bloqués est réservé aux administrateurs. */
@@ -56,8 +65,25 @@ class ApplicationformPolicy extends AppPolicy
     {
         $user = $this->getValidUser($identity);
 
-        return $user !== null
-            && $this->permissions->allowsApplicationform($user, 'applicationforms.read', $applicationform);
+        return $user !== null && (
+            $this->permissions->allowsApplicationform($user, 'applicationforms.read', $applicationform)
+            || $this->allowsAsAssistant($user, PermissionResolver::READ_AS_ASSISTANT, $applicationform)
+        );
+    }
+
+    /** Le rôle doit posséder la capacité et l’affectation doit toujours être éligible en base. */
+    private function allowsAsAssistant(User $user, string $code, Applicationform $applicationform): bool
+    {
+        if (
+            !$user->id || (int)$applicationform->assistant_id !== (int)$user->id
+            || !$this->permissions->allows($user, $code, PermissionResolver::SCOPE_UNSCOPED)
+        ) {
+            return false;
+        }
+
+        return TableRegistry::getTableLocator()->get('Users')
+            ->find('assistantsForDepartment', departmentId: (int)$applicationform->department_id)
+            ->where(['Users.id' => $user->id])->count() > 0;
     }
 
     /** Visibilité historique conservée pour les actions hors matrice. */
@@ -159,7 +185,9 @@ class ApplicationformPolicy extends AppPolicy
         }
 
         if (!$this->permissions->allowsApplicationform($user, 'applicationforms.update', $applicationform)) {
-            return false;
+            return $this->allowsAsAssistant($user, PermissionResolver::UPDATE_AS_ASSISTANT, $applicationform)
+                && $this->canView($identity, $applicationform)
+                && !$this->hasWorkflow($applicationform);
         }
 
         if (!$this->canView($identity, $applicationform)) {
@@ -175,7 +203,21 @@ class ApplicationformPolicy extends AppPolicy
         }
 
         return $applicationform->get(Applicationform::FIELD_USER_ID) === $user->get(User::FIELD_ID)
-            || in_array($user->get(User::FIELD_ROLE_ID), Applicationform::ALLOWED_ROLES_FOR_EDIT);
+            || in_array($user->get(User::FIELD_ROLE_ID), Applicationform::ALLOWED_ROLES_FOR_EDIT)
+            || $this->allowsAsAssistant($user, PermissionResolver::UPDATE_AS_ASSISTANT, $applicationform);
+    }
+
+    /** Autorise l’éditrice d’un brouillon à charger la liste des remplaçantes. */
+    public function canSelectAssistant(IdentityInterface $identity, Applicationform $applicationform): bool
+    {
+        if (!$this->canEdit($identity, $applicationform) || $this->hasWorkflow($applicationform)) {
+            return false;
+        }
+
+        $schema = (new FieldAuthorizationService())->getFieldSchema($identity, 'Applicationforms');
+
+        return FieldAuthorizationService::fieldAccessLevel($schema, Applicationform::FIELD_ASSISTANT_ID)
+            === FieldAuthorization::ACCESS_LEVEL_EDIT;
     }
 
     /** Détermine si un cycle de validation existe pour la demande. */

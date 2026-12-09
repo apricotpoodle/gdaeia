@@ -63,6 +63,8 @@ class PermissionScopesFixture extends TestFixture
             ['id' => 50, 'permission_id' => 40, 'scope_type' => 'assigned'],
             ['id' => 51, 'permission_id' => 41, 'scope_type' => 'assigned'],
             ['id' => 52, 'permission_id' => 42, 'scope_type' => 'assigned'],
+            ['id' => 53, 'permission_id' => 43, 'scope_type' => 'unscoped'],
+            ['id' => 54, 'permission_id' => 44, 'scope_type' => 'unscoped'],
         ];
         parent::init();
     }

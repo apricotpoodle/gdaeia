@@ -87,6 +87,8 @@ class RolePermissionsFixture extends TestFixture
             ['id' => 74, 'role_id' => 1, 'permission_id' => 20, 'scope_type' => 'unscoped'],
             ['id' => 75, 'role_id' => 1, 'permission_id' => 21, 'scope_type' => 'unscoped'],
             ['id' => 76, 'role_id' => 7, 'permission_id' => 21, 'scope_type' => 'unscoped'],
+            ['id' => 77, 'role_id' => 2, 'permission_id' => 43, 'scope_type' => 'unscoped'],
+            ['id' => 78, 'role_id' => 2, 'permission_id' => 44, 'scope_type' => 'unscoped'],
         ];
         parent::init();
     }

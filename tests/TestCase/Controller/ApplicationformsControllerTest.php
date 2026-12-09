@@ -631,6 +631,19 @@ class ApplicationformsControllerTest extends TestCase
     public function testUnValidateurPeutEditerSansDroitDeCreationEtConserverLeCgr(): void
     {
         $this->seedActiveValidatorForEdit();
+        $connection = ConnectionManager::get('test');
+        $connection->insert('roles', [
+            'id' => User::ROLE_DEMANDEUR, 'code' => 'DEMANDEUR', 'name' => 'Demandeur', 'sort' => 'Demandeur',
+        ]);
+        $connection->update('users', [
+            'role_id' => User::ROLE_DEMANDEUR, 'firstname' => 'Collègue', 'lastname' => 'Disponible', 'deleted' => null,
+        ], ['id' => 1]);
+        $connection->insert('users', [
+            'id' => 3, 'username' => 'assistante-designee', 'email' => 'assistante@example.test', 'password' => 'fixture',
+            'role_id' => User::ROLE_DEMANDEUR, 'firstname' => 'Assistante', 'lastname' => 'Désignée',
+        ]);
+        $connection->insert('user_departments', ['user_id' => 3, 'department_id' => 1]);
+        $connection->update('applicationforms', ['assistant_id' => 3], ['id' => 1]);
         $this->grantPermission(User::ROLE_1_VALIDEUR_POLE, 'applicationforms', 'read', 'assigned');
         $this->grantPermission(User::ROLE_1_VALIDEUR_POLE, 'applicationforms', 'update', 'assigned');
         $this->session(['Auth' => new User([
@@ -644,10 +657,21 @@ class ApplicationformsControllerTest extends TestCase
         $this->assertResponseOk();
         $body = (string)$this->_response->getBody();
         $this->assertStringContainsString('data-can-load-cgr-config="false"', $body);
+        $this->assertResponseContains('Assistante Désignée');
+        $this->assertResponseNotContains('Collègue Disponible');
+        $this->assertResponseNotContains('name="assistant_id"');
         $this->assertMatchesRegularExpression(
             '/<input(?=[^>]*name="cgr")(?=[^>]*value="AAN02")(?=[^>]*readonly)[^>]*>/s',
             $body,
         );
+        $this->get('/api/applicationforms/assistants-for-department.json?applicationform_id=1&department_id=1');
+        $this->assertResponseCode(HttpStatusCode::HTTP_FORBIDDEN);
+        $this->enableCsrfToken();
+        $this->post('/applicationforms/edit/1', ['assistant_id' => 1]);
+        $this->assertResponseOk();
+        $this->assertResponseContains('Assistante Désignée');
+        $this->assertResponseNotContains('Collègue Disponible');
+        $this->assertSame(3, $this->getTableLocator()->get('Applicationforms')->get(1)->assistant_id);
     }
 
     public function testLEditionNePreselectionnePasUneAssistanteIneligible(): void
@@ -666,6 +690,7 @@ class ApplicationformsControllerTest extends TestCase
 
     public function testUneSoumissionWebRefuseUneAssistanteNonDemandeuse(): void
     {
+        ConnectionManager::get('test')->update('departments', ['deleted' => null], ['id' => 1]);
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => User::ROLE_ADMIN])]);
         $this->enableCsrfToken();
 
@@ -691,7 +716,7 @@ class ApplicationformsControllerTest extends TestCase
         ]);
 
         $this->assertResponseOk();
-        $this->assertResponseContains('options visibles pour ce département');
+        $this->assertResponseContains('département ne fait pas partie de votre périmètre');
         $applicationform = $this->getTableLocator()->get('Applicationforms')->get(1);
         $this->assertSame(2, (int)$applicationform->get('department_id'));
     }

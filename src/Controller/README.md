@@ -52,12 +52,12 @@ Dans les formulaires de DAE, le département précède l'assistante. Le script
 options après chaque changement de département et conserve uniquement une
 assistante encore éligible. Lorsqu'une seule assistante est disponible, il
 masque le sélecteur, affiche son nom et transmet son identifiant dans un champ
-masqué si le champ est modifiable. En lecture seule, il utilise l'option déjà
-fournie par le serveur sans rendre le champ modifiable. Le script recharge aussi
+masqué si le champ est modifiable. En lecture seule, le serveur affiche le nom
+de l’assistante enregistrée, même si elle a perdu son éligibilité. Le formulaire
+omet l’affectation lorsque l’ACL masque le champ. Le script recharge aussi
 les responsables associés au département sélectionné, sans héritage depuis un
 parent, et ignore les réponses tardives. Les chargements sont suspendus lorsque
-le département est en lecture seule. La sauvegarde conserve le filtrage des
-assistantes côté serveur.
+le département est en lecture seule. La créatrice et les éditrices autorisées du brouillon peuvent transférer l’affectation dans le sélecteur. Le serveur vérifie le service soumis, l’éligibilité de la collègue et l’ACL du champ. L’édition du brouillon utilise le même verrou de ligne que le lancement du cycle afin que la Policy vérifie l’affectation courante.
 
 ## Administration des départements
 

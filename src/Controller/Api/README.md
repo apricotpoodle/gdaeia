@@ -52,6 +52,15 @@ contrôle des associations utilisateur-département avant chaque mutation. Ces
 opérations ne créent ni ne modifient des comptes, des rôles, des départements
 ou des entrées du catalogue CGR.
 
+Le sélecteur des assistantes retourne les identifiants et les noms des
+Demandeuses actives directement rattachées au service de saisie. Son accès
+requiert le droit de modifier le champ `assistant_id` ainsi que le droit de
+créer une DAE ou d’éditer le brouillon indiqué par `applicationform_id`.
+Le changement d’affectation est réservé au brouillon. La lecture et la
+modification comme assistante utilisent respectivement
+`applicationforms.read_as_assistant` et `applicationforms.update_as_assistant`,
+au périmètre `unscoped`.
+
 Le champ historique `applicationforms.manager_id` reste en base pour conserver
 les anciennes valeurs, mais l’ORM et les notifications ne le consultent ni ne
 l’acceptent en mutation. Les responsables notifiés sont déterminés par

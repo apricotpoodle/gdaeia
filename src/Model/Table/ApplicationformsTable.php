@@ -674,6 +674,16 @@ class ApplicationformsTable extends Table
                 ),
             ],
         );
+        $rules->addUpdate(
+            fn(Applicationform $form): bool => !$form->isDirty(Applicationform::FIELD_ASSISTANT_ID)
+                || !$this->isCircuitLocked($form),
+            [
+                'errorField' => Applicationform::FIELD_ASSISTANT_ID,
+                'message' => __(
+                    'L’affectation de l’assistante est verrouillée dès le lancement du cycle de validation.',
+                ),
+            ],
+        );
         $rules->add($rules->existsIn([Applicationform::FIELD_CONTRACTTYPE_ID], 'Contracttypes'), [
             'errorField' => Applicationform::FIELD_CONTRACTTYPE_ID,
         ]);
@@ -769,50 +779,98 @@ class ApplicationformsTable extends Table
     }
 
     /**
-     * Vérifie que l'assistante sélectionnée figure dans les options visibles de l'opérateur.
+     * Sérialise l’autorisation et l’écriture avec les transferts et le lancement du cycle.
      *
-     * Les DAE historiques conservent leur affectation tant qu'elle n'est pas
-     * modifiée. Toute nouvelle affectation reste contrôlée côté serveur.
-     *
-     * @param \App\Model\Entity\Applicationform $applicationform DAE à vérifier.
-     * @param \App\Model\Entity\User $operator Opérateur courant.
-     * @return void
+     * @param array<string, mixed> $data Champs filtrés par l’ACL.
+     * @param callable(\App\Model\Entity\Applicationform): mixed $authorize Policy évaluée sous verrou.
+     * @param callable(\App\Model\Entity\Applicationform): void|null $afterChange Audit éventuel dans la transaction.
+     * @param array<mixed> $contain Associations autorisées à afficher si le formulaire est invalide.
+     * @return array{\App\Model\Entity\Applicationform, bool} Entité soumise et résultat de la sauvegarde.
      */
-    public function validateAssistantVisibility(Applicationform $applicationform, User $operator): void
+    public function updateForOperator(
+        string $id,
+        array $data,
+        User $operator,
+        callable $authorize,
+        ?callable $afterChange = null,
+        array $contain = [],
+    ): array {
+        return $this->getConnection()->transactional(function () use (
+            $id,
+            $data,
+            $operator,
+            $authorize,
+            $afterChange,
+            $contain,
+        ) {
+            /** @var \App\Model\Entity\Applicationform $form */
+            $form = $this->find()->where(['Applicationforms.id' => $id])->epilog('FOR UPDATE')->firstOrFail();
+            $authorize($form);
+            if ($contain !== []) {
+                $this->loadInto($form, $contain);
+            }
+            $this->patchEntity($form, $data, ['accessibleFields' => [Applicationform::FIELD_USER_ID => false]]);
+            $this->validateOperatorDepartment($form, $operator, $data);
+            $changed = $form->isDirty();
+            $saved = $this->save($form) !== false;
+            if ($saved && $changed && $afterChange !== null) {
+                $afterChange($form);
+            }
+
+            return [$form, $saved];
+        });
+    }
+
+    /**
+     * Restreint les mutations HTTP au service soumis ou concerné par un transfert.
+     * Une édition partielle sans changement d’affectation conserve les anciennes DAE.
+     *
+     * @param array<string, mixed> $data Champs autorisés par l’ACL.
+     */
+    public function validateOperatorDepartment(Applicationform $form, User $operator, array $data): void
     {
-        if (!$this->assistantAssignmentChanged($applicationform)) {
+        if (
+            !$this->assistantAssignmentChanged($form)
+            && !array_key_exists(Applicationform::FIELD_DEPARTMENT_ID, $data)
+        ) {
             return;
         }
 
-        $assistantId = $applicationform->get(Applicationform::FIELD_ASSISTANT_ID);
-        if ($assistantId === null || $assistantId === '' || $assistantId === 0 || $assistantId === '0') {
-            return;
+        $departmentId = (int)$form->department_id;
+        if ($departmentId > 0 && !$this->departmentAvailableForOperator($departmentId, $operator)) {
+            if ($form->isDirty(Applicationform::FIELD_DEPARTMENT_ID) && $this->preventCircuitChange($form)) {
+                return;
+            }
+            $form->setError(Applicationform::FIELD_DEPARTMENT_ID, [
+                'scope' => __('Ce département ne fait pas partie de votre périmètre.'),
+            ]);
+        }
+    }
+
+    /** Contrôle le périmètre explicite de saisie avant toute lecture des options. */
+    private function departmentAvailableForOperator(int $departmentId, User $operator): bool
+    {
+        return $this->Departments->find('forApplicationform', user: $operator)
+            ->where(['Departments.id' => $departmentId])->count() > 0;
+    }
+
+    /**
+     * Retourne les options du sélecteur, ou null si le service est inaccessible.
+     *
+     * @return array<int, string>|null Noms publics des assistantes, indexés par identifiant.
+     */
+    public function assistantOptions(int $departmentId, User $operator): ?array
+    {
+        if (!$this->departmentAvailableForOperator($departmentId, $operator)) {
+            return null;
         }
 
-        $assistantId = filter_var($assistantId, FILTER_VALIDATE_INT);
-        $departmentId = filter_var(
-            $applicationform->get(Applicationform::FIELD_DEPARTMENT_ID),
-            FILTER_VALIDATE_INT,
-        );
-        if ($assistantId === false || $assistantId < 1 || $departmentId === false || $departmentId < 1) {
-            return;
-        }
+        /** @var array<int, string> $options */
+        $options = $this->Users->find('assistantsForDepartment', departmentId: $departmentId)
+            ->orderByAsc('Users.firstname')->orderByAsc('Users.lastname')->orderByAsc('Users.id')
+            ->find('list', keyField: 'id', valueField: 'display_name')->toArray();
 
-        if (!$this->assistantMatchesDepartment($applicationform)) {
-            return;
-        }
-
-        $isVisible = $this->Users
-            ->find('assistantsForDepartment', departmentId: $departmentId)
-            ->find('visibleTo', user: $operator)
-            ->where(['Users.id' => $assistantId])
-            ->count() > 0;
-
-        if (!$isVisible) {
-            $applicationform->setError(Applicationform::FIELD_ASSISTANT_ID, [
-                'visibility' => __('L’assistante ne figure pas parmi les options visibles pour ce département.'),
-            ], false);
-        }
+        return $options;
     }
 
     /**
@@ -833,17 +891,14 @@ class ApplicationformsTable extends Table
             return false;
         }
 
-        /** @var \App\Model\Table\UsersTable $users */
-        $users = TableRegistry::getTableLocator()->get('Users');
-
-        return $users->find('assistantsForDepartment', departmentId: $departmentId)
+        return $this->Users->find('assistantsForDepartment', departmentId: $departmentId)
             ->where(['Users.id' => (int)$assistantId])
             ->count() > 0;
     }
 
     /**
      * Custom finder : Restreint la liste des demandes à celles visibles par l'opérateur.
-     * Combine les périmètres accordés de applicationforms.read (self, assigned, all).
+     * Combine les périmètres de lecture ordinaires et les DAE affectées à une assistante encore éligible.
      * Le super-administrateur conserve son contournement explicite.
      *
      * Utilisation : ->find('visibleTo', user: $currentUser)
@@ -860,6 +915,13 @@ class ApplicationformsTable extends Table
         }
 
         $conditions = [];
+        if ($permissions->allows($user, PermissionResolver::READ_AS_ASSISTANT, PermissionResolver::SCOPE_UNSCOPED)) {
+            $eligible = $this->Users->find(
+                'assistantsForDepartment',
+                departmentId: $query->identifier('Applicationforms.department_id'),
+            )->select(['Users.id'])->where(['Users.id' => $user->id]);
+            $conditions[] = ['Applicationforms.assistant_id' => $user->id, $query->expr()->exists($eligible)];
+        }
         if ($permissions->allows($user, 'applicationforms.read', PermissionResolver::SCOPE_SELF)) {
             $conditions[] = ['Applicationforms.user_id' => $user->id];
         }

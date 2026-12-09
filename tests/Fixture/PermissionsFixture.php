@@ -53,6 +53,8 @@ class PermissionsFixture extends TestFixture
             ['id' => 40, 'resource' => 'validationsequences', 'action' => 'create', 'label' => 'Créer les séquences de validation'],
             ['id' => 41, 'resource' => 'validationsequences', 'action' => 'update', 'label' => 'Modifier les séquences de validation'],
             ['id' => 42, 'resource' => 'validationsequences', 'action' => 'delete', 'label' => 'Supprimer les séquences de validation'],
+            ['id' => 43, 'resource' => 'applicationforms', 'action' => 'read_as_assistant', 'label' => 'Consulter une DAE comme assistante désignée'],
+            ['id' => 44, 'resource' => 'applicationforms', 'action' => 'update_as_assistant', 'label' => 'Modifier un brouillon comme assistante désignée'],
         ];
         parent::init();
     }

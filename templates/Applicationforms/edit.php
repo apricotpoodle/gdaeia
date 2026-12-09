@@ -13,8 +13,8 @@
  * @var array<int, string> $budgetfeatures
  * @var array<int, string> $yesnos
  * @var array<int, string> $collaborators
- * @var array<int, string> $assistants
- * @var int $assistantDefaultId
+ * @var array $assistantField
+ * @var \App\Model\Entity\Applicationform $persistedForm
  * @var list<\App\Model\Entity\User> $departmentManagers
  * @var array<string, string> $fieldSchema
  * @var bool $circuitLocked
@@ -66,17 +66,16 @@ $this->Html->script('views/Applicationforms/salary-calculation', ['type' => 'mod
     <div class="row applicationform-form-grid">
 
         <!-- ZONE 1 : ADMINISTRATION -->
-        <?php if ($identity->can('viewZoneAdmin', $applicationform)): ?>
+        <?php if ($identity->can('viewZoneAdmin', $persistedForm)): ?>
             <section class="applicationform-form-zone" role="region" tabindex="0" aria-label="<?= h(__('Zone 1 : Administration et candidat')) ?>">
                 <?= $this->element('Applicationforms/zone_admin', [
                     'applicationform' => $applicationform,
                     'canLoadCgrConfig' => $canLoadCgrConfig,
                     'collaborators' => $collaborators ?? [],
-                    'assistants' => $assistants ?? [],
-                    'assistantDefaultId' => $assistantDefaultId ?? 0,
+                    'assistantField' => $assistantField,
                     'departmentManagers' => $departmentManagers ?? [],
                     'fieldSchema' => $fieldSchema ?? [],
-                    'canEditAdmin' => $identity->can('editZoneAdmin', $applicationform),
+                    'canEditAdmin' => $identity->can('editZoneAdmin', $persistedForm),
                     'circuitLocked' => $circuitLocked,
                 ]) ?>
             </section>

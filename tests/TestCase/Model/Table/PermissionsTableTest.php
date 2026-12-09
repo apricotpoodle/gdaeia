@@ -26,7 +26,7 @@ final class PermissionsTableTest extends TestCase
 
         $catalogue = $permissions->find('catalog', roleId: 2)->all()->indexBy('id')->toArray();
 
-        self::assertEqualsCanonicalizing(range(1, 42), array_keys($catalogue));
+        self::assertEqualsCanonicalizing(range(1, 44), array_keys($catalogue));
         self::assertEqualsCanonicalizing(
             ['self', 'assigned', 'all'],
             array_column($catalogue[5]->get('permission_scopes'), 'scope_type'),
@@ -48,7 +48,7 @@ final class PermissionsTableTest extends TestCase
 
         $catalogue = $permissions->find('catalog', roleId: 1)->disableHydration()->all()->indexBy('id')->toArray();
 
-        self::assertEqualsCanonicalizing(range(1, 42), array_keys($catalogue));
+        self::assertEqualsCanonicalizing(range(1, 44), array_keys($catalogue));
         $menus = $catalogue[5]['menus'];
         self::assertEquals([['id' => 2, 'name' => 'Demandes', 'url' => '/applicationforms']], $menus);
         self::assertSame([], $catalogue[1]['menus']);
