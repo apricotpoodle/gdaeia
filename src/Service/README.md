@@ -69,8 +69,19 @@ Le service reçoit l'identité courante et applique à chaque champ imprimé les
 Policies de visibilité des zones ainsi que les autorisations de champs. La
 validation du Contrôle de gestion conserve ses retours à la ligne et dispose
 d'une hauteur minimale de deux lignes ; une valeur absente reste omise. Le
-cycle de validation est lu depuis ses étapes immuables ; ses statuts sont
-affichés avec un libellé et un renforcement par couleur. L'action Web
+logo Groupe Le Monde est placé à gauche du titre en conservant ses
+proportions. Le tableau du cycle de validation apparaît dans tous les PDF.
+Quand un cycle existe, ses étapes sont chargées par identifiant de run, comme
+dans l'API, sans exclure celles dont le champ deleted est renseigné. Sans
+cycle, le service conserve le chargement historique des étapes rattachées à la
+DAE, y compris celles marquées comme supprimées, et retrouve leurs votes non
+rattachés par DAE et rôle, en retenant le dernier. Si aucune étape n'est
+disponible, le tableau conserve ses colonnes et indique cette absence. Les
+votes faits et les étapes restantes sont conservés,
+quelle que soit l'issue du cycle. Les étapes en attente et à venir portent le
+libellé « En attente » en orange ; les votes acceptés, refusés et annulés
+conservent leurs libellés et couleurs.
+L'action Web
 `/applicationforms/viewpdf/{id}` est protégée par `ApplicationformPolicy` et
 retourne le document inline avec un nom `dae-{id}.pdf`.
 

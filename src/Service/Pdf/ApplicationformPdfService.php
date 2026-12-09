@@ -6,6 +6,7 @@ namespace App\Service\Pdf;
 use App\Model\Entity\Applicationform;
 use App\Model\Entity\Applicationvalidationstep;
 use App\Model\Entity\Period;
+use App\Model\Entity\ValidationWorkflowRun;
 use App\Service\Metadata\FieldMetadataProviderInterface;
 use App\Service\Metadata\FieldMetadataService;
 use App\Service\SalaryCalculationService;
@@ -13,6 +14,7 @@ use App\Service\Security\FieldAuthorizationService;
 use App\Service\WorkingDaysService;
 use Authorization\IdentityInterface;
 use Cake\I18n\Number;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -61,13 +63,7 @@ final class ApplicationformPdfService
     public function generate(Applicationform $applicationform, IdentityInterface $identity): string
     {
         $schema = (new FieldAuthorizationService())->getFieldSchema($identity, 'Applicationforms');
-        /** @var list<\App\Model\Entity\Applicationvalidationstep> $steps */
-        $steps = TableRegistry::getTableLocator()->get('Applicationvalidationsteps')->find()
-            ->contain(['Roles', 'Validations' => ['Users', 'Validationstatuses']])
-            ->where(['Applicationvalidationsteps.applicationform_id' => $applicationform->id])
-            ->orderByAsc('Applicationvalidationsteps.sequence_number')
-            ->all()
-            ->toList();
+        $steps = $this->workflowStepsForPdf($applicationform);
 
         $html = $this->renderHtml($applicationform, $schema, $steps, $identity);
         $pdf = new Mpdf([
@@ -81,6 +77,91 @@ final class ApplicationformPdfService
         $pdf->WriteHTML($html);
 
         return $pdf->Output('', Destination::STRING_RETURN);
+    }
+
+    /**
+     * Charge les étapes du cycle courant, ou les étapes historiques sans cycle.
+     *
+     * @param \App\Model\Entity\Applicationform $applicationform Demande concernée.
+     * @return list<\App\Model\Entity\Applicationvalidationstep>
+     */
+    private function workflowStepsForPdf(Applicationform $applicationform): array
+    {
+        $tableLocator = TableRegistry::getTableLocator();
+        /** @var \App\Model\Entity\ValidationWorkflowRun|null $run */
+        $run = $tableLocator->get('ValidationWorkflowRuns')->find()
+            ->where([
+                'ValidationWorkflowRuns.' . ValidationWorkflowRun::FIELD_APPLICATIONFORM_ID =>
+                    $applicationform->id,
+            ])
+            ->first();
+
+        $query = $tableLocator->get('Applicationvalidationsteps')->find()
+            ->contain([
+                'Roles',
+                'Validations' => [
+                    'Users',
+                    'Validationstatuses',
+                    'strategy' => 'select',
+                    'queryBuilder' => static function (SelectQuery $query) use ($applicationform): SelectQuery {
+                        return $query->where([
+                            'Validations.applicationform_id' => $applicationform->id,
+                        ]);
+                    },
+                ],
+            ]);
+        if ($run !== null) {
+            $runIdField = 'Applicationvalidationsteps.'
+                . Applicationvalidationstep::FIELD_VALIDATION_WORKFLOW_RUN_ID;
+            $query->where([
+                $runIdField => $run->get(ValidationWorkflowRun::FIELD_ID),
+                'Applicationvalidationsteps.' . Applicationvalidationstep::FIELD_APPLICATIONFORM_ID =>
+                    $applicationform->id,
+            ]);
+        } else {
+            $query->where([
+                'Applicationvalidationsteps.' . Applicationvalidationstep::FIELD_APPLICATIONFORM_ID =>
+                    $applicationform->id,
+            ]);
+        }
+
+        /** @var list<\App\Model\Entity\Applicationvalidationstep> $steps */
+        $steps = $query
+            ->orderByAsc('Applicationvalidationsteps.' . Applicationvalidationstep::FIELD_SEQUENCE_NUMBER)
+            ->all()
+            ->toList();
+
+        if ($run === null && $steps !== []) {
+            /** @var list<\App\Model\Entity\Validation> $legacyValidations */
+            $legacyValidations = $tableLocator->get('Validations')->find()
+                ->contain(['Users'])
+                ->where([
+                    'Validations.applicationform_id' => $applicationform->id,
+                    'Validations.applicationvalidationstep_id IS' => null,
+                    'Validations.deleted IS' => null,
+                ])
+                ->orderByDesc('Validations.validated')
+                ->orderByDesc('Validations.id')
+                ->all()
+                ->toList();
+            // Les votes historiques sont rattachés à la DAE et au rôle.
+            $legacyValidationsByRole = [];
+            foreach ($legacyValidations as $validation) {
+                $roleId = (int)$validation->role_id;
+                $legacyValidationsByRole[$roleId] ??= $validation;
+            }
+            foreach ($steps as $step) {
+                if ($step->validation === null) {
+                    $step->set(
+                        'validation',
+                        $legacyValidationsByRole[(int)$step->role_id] ?? null,
+                        ['guard' => false],
+                    );
+                }
+            }
+        }
+
+        return $steps;
     }
 
     /**
@@ -253,16 +334,30 @@ final class ApplicationformPdfService
         }
 
         $workflowRows = array_map(
-            fn($step): string => $this->workflowRow($step, $identity, $applicationform),
+            fn(Applicationvalidationstep $step): string => $this->workflowRow(
+                $step,
+                $identity,
+                $applicationform,
+            ),
             $steps,
         );
+        if ($workflowRows === []) {
+            $workflowRows[] = '<tr><td colspan="6" class="workflow-empty">'
+                . 'Aucune étape de validation disponible</td></tr>';
+        }
+        $workflowContent = '<table class="workflow"><thead><tr>'
+            . '<th>Étape</th><th>Rôle</th><th>Opérateur</th><th>Statut</th>'
+            . '<th>Date</th><th>Commentaire final</th></tr></thead><tbody>'
+            . implode('', $workflowRows)
+            . '</tbody></table>';
 
         return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>'
             . 'body{font-family:dejavusans,sans-serif;color:#263238;font-size:10pt}'
-            . 'h1{color:#0d47a1;font-size:19pt;margin-bottom:4px}'
+            . '.header{width:100%;border-collapse:collapse;margin-bottom:18px}'
+            . '.header td{vertical-align:middle}.logo-cell{width:28mm}'
+            . '.logo{width:22mm;height:auto}h1{color:#0d47a1;font-size:19pt;margin:0 0 4px}'
             . 'h2{color:#1565c0;font-size:13pt;border-bottom:1px solid #90caf9;'
-            . 'padding-bottom:4px;margin-top:20px}'
-            . '.meta{color:#546e7a;margin-bottom:18px}'
+            . 'padding-bottom:4px;margin-top:20px}.meta{color:#546e7a}'
             . '.data{width:100%;border-collapse:collapse}'
             . '.data th{width:34%;text-align:left;background:#eef4fb}'
             . '.data th,.data td{border:1px solid #cfd8dc;padding:6px}'
@@ -270,17 +365,18 @@ final class ApplicationformPdfService
             . '.workflow{width:100%;border-collapse:collapse}'
             . '.workflow th{background:#1565c0;color:#fff}'
             . '.workflow th,.workflow td{border:1px solid #cfd8dc;padding:5px}'
+            . '.workflow-empty{color:#546e7a;text-align:center}'
             . '.state{font-weight:bold}.accepted{color:#2e7d32}'
             . '.rejected{color:#c62828}.pending{color:#ef6c00}'
+            . '.cancelled{color:#757575}'
             . '</style></head><body>'
+            . '<table class="header"><tr><td class="logo-cell"><img class="logo" src="'
+            . $this->escape(WWW_ROOT . 'img' . DS . 'GroupeLeMonde.png') . '"></td><td>'
             . sprintf('<h1>Demande n°%s</h1>', $this->escape((string)$applicationform->id))
-            . '<div class="meta">Synthèse générée le ' . $this->escape(date('d/m/Y à H:i')) . '</div>'
+            . '<div class="meta">Synthèse générée le ' . $this->escape(date('d/m/Y à H:i'))
+            . '</div></td></tr></table>'
             . '<h2>Informations de la demande</h2><table class="data">' . implode('', $rows) . '</table>'
-            . '<h2>Cycle de validation</h2><table class="workflow"><thead><tr>'
-            . '<th>Étape</th><th>Rôle</th><th>Opérateur</th><th>Statut</th>'
-            . '<th>Date</th><th>Commentaire final</th></tr></thead><tbody>'
-            . implode('', $workflowRows)
-            . '</tbody></table></body></html>';
+            . '<h2>Cycle de validation</h2>' . $workflowContent . '</body></html>';
     }
 
     /** @param array<string, string> $schema */
@@ -386,13 +482,28 @@ final class ApplicationformPdfService
         IdentityInterface $identity,
         Applicationform $applicationform,
     ): string {
-        $state = (string)($step->state ?? 'en_attente');
+        $validation = $step->validation ?? null;
+        $state = (string)($step->state ?? '');
+        if ($state === '') {
+            $validationStatusId = (int)(
+                $validation->validationstatus_id
+                ?? $step->validationstatus_id
+                ?? 0
+            );
+            $state = match ($validationStatusId) {
+                3, 4 => 'acceptee',
+                5 => 'refusee',
+                6 => 'annulee',
+                default => 'en_attente',
+            };
+        }
         $status = match ($state) {
             'acceptee' => ['Accepté', 'accepted'],
             'refusee' => ['Refusé', 'rejected'],
+            'a_venir' => ['En attente', 'pending'],
+            'annulee' => ['Annulée', 'cancelled'],
             default => ['En attente', 'pending'],
         };
-        $validation = $step->validation ?? null;
         $operator = '-';
         $date = $step->completed_at;
         $comment = '';

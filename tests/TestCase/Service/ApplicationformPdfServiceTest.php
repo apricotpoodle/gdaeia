@@ -4,12 +4,14 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Service;
 
 use App\Model\Entity\Applicationform;
+use App\Model\Entity\Applicationvalidationstep;
 use App\Model\Entity\Period;
 use App\Service\Metadata\FieldMetadataProviderInterface;
 use App\Service\Pdf\ApplicationformPdfService;
 use Authorization\IdentityInterface;
 use Cake\I18n\Number;
 use Cake\ORM\Entity;
+use DateTimeImmutable;
 use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 use PHPUnit\Framework\TestCase;
@@ -180,6 +182,166 @@ final class ApplicationformPdfServiceTest extends TestCase
         $this->assertStringNotContainsString('Validation Contrôle de gestion', $html);
     }
 
+    public function testLePdfSansEtapeConserveLeTableauDeValidation(): void
+    {
+        $html = $this->renderHtml($this->applicationform(['id' => 12]));
+
+        $this->assertStringContainsString('<table class="workflow">', $html);
+        $this->assertStringContainsString('<th>Étape</th><th>Rôle</th>', $html);
+        $this->assertStringContainsString('Aucune étape de validation disponible', $html);
+        $this->assertStringNotContainsString('Aucun cycle de validation en cours', $html);
+    }
+
+    public function testLePdfAfficheLesVotesEnCoursSansExecutionAssociee(): void
+    {
+        $steps = [new Applicationvalidationstep([
+            'sequence_number' => 1,
+            'state' => 'en_attente',
+            'role' => new Entity(['name' => 'Direction']),
+        ])];
+        $html = $this->renderHtml(
+            $this->applicationform(['id' => 12]),
+            steps: $steps,
+        );
+
+        $this->assertStringContainsString('<table class="workflow">', $html);
+        $this->assertStringContainsString('<td class="state pending">En attente</td>', $html);
+        $this->assertStringContainsString('.pending{color:#ef6c00}', $html);
+        $this->assertStringNotContainsString('Aucun cycle de validation en cours', $html);
+    }
+
+    public function testLePdfRendCorrectementUnVoteHistoriqueSansEtatDeWorkflow(): void
+    {
+        $step = new Applicationvalidationstep([
+            'sequence_number' => 2,
+            'state' => null,
+            'validationstatus_id' => 5,
+            'role' => new Entity(['name' => 'Ressources humaines']),
+            'validation' => new Entity([
+                'validationstatus_id' => null,
+                'validated' => new DateTimeImmutable('2026-11-20'),
+                'user' => new Entity(['display_name' => 'Ancienne valideuse']),
+                'obs' => 'Commentaire historique confidentiel',
+            ]),
+        ]);
+        $html = $this->renderHtml(
+            $this->applicationform(['id' => 12]),
+            steps: [$step],
+            commentsVisible: false,
+        );
+
+        $this->assertStringContainsString('<td class="state rejected">Refusé</td>', $html);
+        $this->assertStringContainsString('<td>Ancienne valideuse</td>', $html);
+        $this->assertStringContainsString('<td>20/11/2026</td>', $html);
+        $this->assertStringNotContainsString('Commentaire historique confidentiel', $html);
+    }
+
+    public function testLePdfReconstruitLeStatutAnnuleDesEtapesHistoriques(): void
+    {
+        $step = new Applicationvalidationstep([
+            'sequence_number' => 1,
+            'state' => null,
+            'validationstatus_id' => 6,
+            'role' => new Entity(['name' => 'Direction']),
+        ]);
+        $html = $this->renderHtml(
+            $this->applicationform(['id' => 12]),
+            steps: [$step],
+        );
+
+        $this->assertStringContainsString('<td class="state cancelled">Annulée</td>', $html);
+        $this->assertStringNotContainsString('<td class="state rejected">Refusé</td>', $html);
+    }
+
+    public function testLePdfConserveToutesLesEtapesDesCyclesTerminesOuAnnules(): void
+    {
+        $scenarios = [
+            ['acceptee', 'acceptee', 'acceptee'],
+            ['acceptee', 'refusee', 'annulee'],
+            ['acceptee', 'annulee', 'annulee'],
+        ];
+        $roleNames = ['Direction', 'Ressources humaines', 'Finance'];
+        $stateLabels = [
+            'acceptee' => 'Accepté',
+            'refusee' => 'Refusé',
+            'annulee' => 'Annulée',
+        ];
+
+        foreach ($scenarios as $stepStates) {
+            $steps = [];
+            foreach ($stepStates as $index => $stepState) {
+                $steps[] = new Applicationvalidationstep([
+                    'sequence_number' => $index + 1,
+                    'state' => $stepState,
+                    'role' => new Entity(['name' => $roleNames[$index]]),
+                ]);
+            }
+            $html = $this->renderHtml(
+                $this->applicationform(['id' => 12]),
+                steps: $steps,
+            );
+
+            $this->assertDoesNotMatchRegularExpression('/Aucun cycle de validation en cours/', $html);
+            $this->assertMatchesRegularExpression('/<table class="workflow">.*?<\/table>/s', $html);
+            preg_match('/<table class="workflow">.*?<\/table>/s', $html, $workflowTable);
+            $this->assertSame(3, substr_count($workflowTable[0], '<tr><td>'));
+            foreach ($stepStates as $stepState) {
+                $this->assertStringContainsString($stateLabels[$stepState], $workflowTable[0]);
+            }
+            $this->assertStringContainsString('<td>3</td><td>Finance</td>', $workflowTable[0]);
+        }
+    }
+
+    public function testLePdfAvecCycleActifAfficheLesEtapesEtLeLogoSansCommentaireInterdit(): void
+    {
+        $steps = [
+            new Applicationvalidationstep([
+                'sequence_number' => 1,
+                'state' => 'acceptee',
+                'role' => new Entity(['name' => 'Direction']),
+                'validation' => new Entity([
+                    'user' => new Entity(['display_name' => 'Opératrice']),
+                    'obs' => 'Commentaire confidentiel',
+                ]),
+            ]),
+            new Applicationvalidationstep([
+                'sequence_number' => 2,
+                'state' => 'en_attente',
+                'role' => new Entity(['name' => 'Ressources humaines']),
+            ]),
+            new Applicationvalidationstep([
+                'sequence_number' => 3,
+                'state' => 'a_venir',
+                'role' => new Entity(['name' => 'Finance']),
+            ]),
+        ];
+        $html = $this->renderHtml(
+            $this->applicationform(['id' => 12]),
+            steps: $steps,
+            commentsVisible: false,
+        );
+
+        $this->assertStringContainsString('GroupeLeMonde.png', $html);
+        $this->assertStringContainsString('Demande n°12', $html);
+        $this->assertStringContainsString('<td class="state accepted">Accepté</td>', $html);
+        $this->assertStringContainsString(
+            '<td>2</td><td>Ressources humaines</td><td>-</td><td class="state pending">En attente</td>',
+            $html,
+        );
+        $this->assertStringContainsString(
+            '<td>3</td><td>Finance</td><td>-</td><td class="state pending">En attente</td>',
+            $html,
+        );
+        $this->assertStringContainsString('.pending{color:#ef6c00}', $html);
+        $this->assertStringContainsString('Opératrice', $html);
+        $this->assertStringNotContainsString('Commentaire confidentiel', $html);
+
+        $pdf = $this->pdfFromHtml($html);
+
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        $this->assertMatchesRegularExpression('/\/Subtype\s*\/Image\b/', $pdf);
+    }
+
     public function testLePdfResteImprimableQuandLesAssociationsOptionnellesSontAbsentes(): void
     {
         $html = $this->renderHtml($this->applicationform([
@@ -224,6 +386,19 @@ final class ApplicationformPdfServiceTest extends TestCase
         return $pdf->Output('', Destination::STRING_RETURN);
     }
 
+    private function pdfFromHtml(string $html): string
+    {
+        $pdf = new Mpdf([
+            'format' => 'A4',
+            'orientation' => 'P',
+            'tempDir' => TMP,
+            'default_font' => 'dejavusans',
+        ]);
+        $pdf->WriteHTML($html);
+
+        return $pdf->Output('', Destination::STRING_RETURN);
+    }
+
     /**
      * @param array<string, string> $schema
      */
@@ -232,12 +407,15 @@ final class ApplicationformPdfServiceTest extends TestCase
         array $schema = [],
         bool $reservesVisible = true,
         bool $remunerationVisible = true,
+        array $steps = [],
+        bool $commentsVisible = true,
     ): string {
         $identity = $this->createStub(IdentityInterface::class);
         $identity->method('can')->willReturnCallback(
             static fn(string $ability, Applicationform $subject): bool => match ($ability) {
                 'viewZoneReserves' => $reservesVisible,
                 'viewZoneRemuneration' => $remunerationVisible,
+                'viewZoneCommentaires' => $commentsVisible,
                 default => true,
             },
         );
@@ -247,7 +425,13 @@ final class ApplicationformPdfServiceTest extends TestCase
         );
         $renderer = new ReflectionMethod(ApplicationformPdfService::class, 'renderHtml');
 
-        return $renderer->invoke(new ApplicationformPdfService($metadata), $applicationform, $schema, [], $identity);
+        return $renderer->invoke(
+            new ApplicationformPdfService($metadata),
+            $applicationform,
+            $schema,
+            $steps,
+            $identity,
+        );
     }
 
     /** @param array<string, mixed> $fields */
