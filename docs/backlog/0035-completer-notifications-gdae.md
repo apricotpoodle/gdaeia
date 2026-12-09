@@ -1,6 +1,6 @@
 # 0035 — Compléter les notifications GDAE
 
-**Statut :** Prêt à livrer — commits en attente de validation des messages
+**Statut :** Bloqué
 
 **Priorité :** Haute — suivi des demandes
 
@@ -62,6 +62,8 @@ et `make test.style` réussissent. Les tests de notification passent dans
 `make test.api` confirme les tests d'autorisation du workflow; ses trois
 erreurs et quatre échecs restants concernent le même écart de schéma des
 permissions et menus. Aucun correctif de cet écart n'a été appliqué.
+La livraison reste bloquée dans l'attente de la validation des messages de
+commit.
 
 ## Références
 

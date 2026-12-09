@@ -1,0 +1,20 @@
+{
+  "workflow": "e2e-gdae-v3",
+  "tickets": [
+    {"id":"0001","path":"0001-creer-et-reprendre-une-dae.md","status":"Bloqué","dependsOn":[],"functionalDependencies":["0032","0033"],"blockedBy":["Séquences, rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0002","path":"0002-verifier-dates-jours-remuneration-avertissements.md","status":"Prêt","dependsOn":[],"functionalDependencies":["0031"],"blockedBy":[]},
+    {"id":"0003","path":"0003-dupliquer-selon-reglages-reinitialisation.md","status":"Prêt","dependsOn":[],"functionalDependencies":["0040"],"blockedBy":[]},
+    {"id":"0004","path":"0004-terminer-circuit-validation-standard.md","status":"Bloqué","dependsOn":[],"functionalDependencies":["validation-applicationform/0014"],"blockedBy":["Circuits, rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0005","path":"0005-refuser-une-dae-et-verifier-son-etat.md","status":"Bloqué","dependsOn":["0004"],"functionalDependencies":["validation-applicationform/0014"],"blockedBy":["Circuits, rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0006","path":"0006-verifier-circuits-courts-facture-pige.md","status":"Bloqué","dependsOn":["0004"],"functionalDependencies":["0017","0032","validation-applicationform/0014"],"blockedBy":["Circuits courts, rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0007","path":"0007-verifier-votes-paralleles.md","status":"Bloqué","dependsOn":["0004"],"functionalDependencies":["validation-applicationform/0014","validation-applicationform/0021"],"blockedBy":["Rôles parallèles et séquences exacts à recevoir de DAETF"]},
+    {"id":"0008","path":"0008-verifier-droits-par-role-et-service.md","status":"Bloqué","dependsOn":[],"functionalDependencies":["0032"],"blockedBy":["Rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0009","path":"0009-administrer-rattachements-locaux.md","status":"Bloqué","dependsOn":[],"functionalDependencies":["0032"],"blockedBy":["Rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0010","path":"0010-outrepasser-une-etape-echue.md","status":"Bloqué","dependsOn":["0004"],"functionalDependencies":["0041","validation-applicationform/0016"],"blockedBy":["Rôles et circuit exacts à recevoir de DAETF"]},
+    {"id":"0011","path":"0011-reinitialiser-et-relancer-un-cycle.md","status":"Bloqué","dependsOn":["0004"],"functionalDependencies":["0033","validation-applicationform/0018"],"blockedBy":["Séquences et rôles exacts à recevoir de DAETF"]},
+    {"id":"0012","path":"0012-archiver-restaurer-rechercher-dae.md","status":"Bloqué","dependsOn":[],"functionalDependencies":["0034"],"blockedBy":["Q-0030-03"]},
+    {"id":"0013","path":"0013-verifier-notifications-mailpit.md","status":"Bloqué","dependsOn":["0004"],"functionalDependencies":["0035","validation-applicationform/0016"],"blockedBy":["Circuits, rôles et rattachements exacts à recevoir de DAETF"]},
+    {"id":"0014","path":"0014-exporter-pdf-selon-droits.md","status":"Bloqué","dependsOn":[],"functionalDependencies":["0037"],"blockedBy":["Q-0030-07"]},
+    {"id":"0015","path":"0015-verifier-clavier-et-disposition.md","status":"Prêt","dependsOn":[],"functionalDependencies":["0038"],"blockedBy":[]}
+  ]
+}

@@ -1,11 +1,13 @@
 # 0002 — Étendre la couverture de tests applicatifs
 
-**Statut :** À planifier
+**Statut :** En cours
 **Priorité :** Haute
 
 ## Contexte
 
-La suite PHPUnit est verte avec 107 tests et 301 assertions. Les services et les tables disposent d'une couverture automatisée, et aucun scénario n'est marqué « Non implémenté ».
+À l'ouverture de ce ticket, la suite PHPUnit comptait 107 tests et 301
+assertions. Les services et les tables disposaient déjà d'une couverture
+automatisée, sans scénario marqué « Non implémenté ».
 
 Les contrôleurs, les parcours HTTP authentifiés, les requêtes réelles des vues SQL et certains cas limites métier restent à couvrir. Le présent ticket regroupe ces travaux sans remettre en cause la stratégie de tests MySQL.
 

@@ -1,12 +1,11 @@
 # 0043 — Repenser l’IHM du paramétrage du workflow
 
-**Statut :** À planifier
+**Statut :** Implémenté
 
-**Priorité :** Haute — préalable à l’intégration du réglage de duplication
+**Priorité :** Haute — navigation et édition des réglages
 
-**Dépendance :** Aucune. Le ticket 0040 dépend de cette refonte pour intégrer
-son réglage dans la page réorganisée ; il reste indépendant de la séquence
-0030–0039.
+**Dépendance :** Aucune. Le ticket 0040 a intégré son réglage dans cette page ;
+les deux tickets restent indépendants de la séquence 0030–0039.
 
 ## Contexte
 
@@ -96,6 +95,13 @@ séparément par le ticket 0040.
 - Vérifier l’usage clavier et l’affichage responsive des onglets et grilles.
 - Exécuter les suites adaptées aux composants Web/API modifiés, ainsi que
   `make test.style` si les tests sont modifiés.
+
+## État de livraison — 9 décembre 2026
+
+Les onglets, la grille d’édition inline, les éditeurs adaptés et les
+opérations CRUD des commentaires sont livrés. Les tests automatisés couvrent
+les réglages et les mutations. La recette clavier et responsive des onglets
+et des grilles reste à vérifier et à consigner avant clôture.
 
 ## Références
 

@@ -1,6 +1,6 @@
 # 0038 — Respecter l'affichage sans défilement
 
-**Statut :** Terminée
+**Statut :** Terminé
 
 **Priorité :** Moyenne — ergonomie de saisie
 

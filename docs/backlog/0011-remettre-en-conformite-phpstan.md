@@ -1,6 +1,6 @@
 # 0011 — Remettre l’application en conformité PHPStan
 
-**Statut :** Clôturé
+**Statut :** Terminé
 
 **Priorité :** Haute
 

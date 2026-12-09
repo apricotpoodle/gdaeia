@@ -4,10 +4,10 @@
 
 **Priorité :** Basse — bonus retenu
 
-**Dépendance :** La refonte de la page `/workflow-settings` du ticket 0043
-doit être terminée avant d’intégrer ce réglage. Aucune dépendance au ticket
-0039 : ce bonus reste indépendant de la séquence 0030–0039 et n'appartient pas
-au manifeste obligatoire.
+**Dépendance :** Aucune dépendance restante. Le réglage a été intégré à la
+page `/workflow-settings` réorganisée par le ticket 0043. Ce bonus reste
+indépendant de la séquence 0030–0039 et n'appartient pas au manifeste
+obligatoire.
 
 ## Objectif
 

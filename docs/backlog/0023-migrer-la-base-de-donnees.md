@@ -67,5 +67,5 @@ des migrations et une vérification de cohérence.
 - [ADR 0002 — Connexion MySQL et configuration](../adr/0002-connexion-base-de-donnees.md)
 - [ADR 0005 — Modèle de données MySQL](../adr/0005-modele-de-donnees.md)
 - [ADR 0006 — Gestion des vues dans les migrations](../adr/0006-gestion-des-vues-dans-les-migrations.md)
-- [ADR 0053 — MySQL dédié aux tests](../adr/0053-strategie-de-tests-unitaires-et-integration.md)
+- [ADR 0053 — MySQL dédié aux tests](../adr/0053-strategie-tests-unitaires-et-integration.md)
 - `README.md`

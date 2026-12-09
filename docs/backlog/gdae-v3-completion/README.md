@@ -11,12 +11,16 @@ les directives du plan et réconcilie les documents; il est `Terminé`. Le 0031
 est `Terminé` après consignation et application des réponses Q-0018-02 à
 Q-0018-04. Les tickets ultérieurs portent leurs bloqueurs propres.
 
+Les tickets 0032, 0033, 0036 et 0038 sont terminés. Le ticket 0035 est bloqué
+dans l'attente de la validation des messages de commit ; le 0037 reste en
+cours en attendant Q-0030-07, et le 0039 reste à planifier.
+
 Le ticket 0039 organise la recette dans Docker local isolé avec des données
 synthétiques et des séquences configurées par l'opérateur pour chaque service.
 La configuration d'Airflow et de la production relève de l'exploitation. Le
-ticket 0040 est un bonus retenu, hors du manifeste obligatoire et indépendant
-du 0039. Il sera démarré après le ticket 0043 afin d’intégrer son réglage dans
-la page `/workflow-settings` réorganisée.
+ticket 0040 est un bonus terminé, hors du manifeste obligatoire et indépendant
+du 0039. Son réglage est intégré à la page `/workflow-settings` réorganisée
+par le ticket 0043.
 
 ## Vérifications de livraison
 

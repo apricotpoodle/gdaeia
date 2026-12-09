@@ -1,6 +1,6 @@
 # 0042 — Corriger le filtre des DAE en cours
 
-**Statut :** À planifier
+**Statut :** Implémenté
 
 **Priorité :** Moyenne — fiabilité de la liste des demandes
 
@@ -55,6 +55,14 @@ d'accès existants.
 - `make test.style` si des tests sont modifiés
 - Recette de la liste courante avec chaque état du filtre ; vérifier aussi la
   liste des archives et consigner si le problème s'y reproduit
+
+## État de livraison — 9 décembre 2026
+
+Le filtre serveur mappe le statut « En cours » à
+`Applicationformstatuses.en_cours = 1`, ce qui inclut les cycles actifs sans
+progression. La couverture de la grille et du filtre est présente dans les
+tests API. La recette manuelle de la liste principale et de la liste des
+archives, avec les différents états, reste à consigner avant clôture.
 
 ## Références
 

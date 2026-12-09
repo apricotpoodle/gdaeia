@@ -1,6 +1,6 @@
 # 0041 — Administrer les permissions par rôle
 
-**Statut :** Prêt
+**Statut :** En cours
 
 **Priorité :** Haute
 
