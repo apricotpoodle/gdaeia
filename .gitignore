@@ -48,6 +48,9 @@ nbproject/*
 .sass-cache/
 # node
 /node_modules/*
+# Rapports, traces, captures et vidéos Playwright E2E
+/playwright-report/
+/test-results/
 # yarn
 yarn-debug.log
 yarn-error.log

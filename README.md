@@ -130,3 +130,16 @@ particulier :
 
 Les instructions de contribution et de développement sont regroupées dans
 [`AGENTS.md`](AGENTS.md).
+
+## Tests end-to-end
+
+Le socle Playwright est exécuté depuis le dépôt racine avec `make test.e2e`.
+Il démarre une pile Docker jetable avec MySQL 8.4 et un Mailpit séparé, puis
+conserve le rapport HTML dans `playwright-report/` et les vidéos de chaque
+exécution, les traces et les captures dans `test-results/`. Ces dossiers sont
+ignorés par Git. La configuration locale se trouve dans le fichier racine
+`.env.e2e.local`, créé à partir de `.env.e2e.example`.
+
+Les scénarios Web sont placés dans `tests/e2e/`. Le seed `E2eSeed` crée un
+compte super-administrateur synthétique exclusivement dans la base E2E ; ses
+identifiants proviennent de `.env.e2e.local`.

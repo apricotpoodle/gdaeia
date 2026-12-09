@@ -5,7 +5,7 @@ Ce répertoire centralise les décisions d'architecture (ADR) structurant l'appl
 
 ---
 
-## Index Général des Décisions d'Architecture (ADR 0001 à 0081)
+## Index Général des Décisions d'Architecture (ADR 0001 à 0082)
 
 | Référence | Sujet Technique / Décision | Statut | Fichier Source |
 | :--- | :--- | :---: | :--- |
@@ -90,6 +90,7 @@ Ce répertoire centralise les décisions d'architecture (ADR) structurant l'appl
 | **ADR 0079** | Export PDF groupé des Applicationforms | **Proposé** | [`0079-export-pdf-groupe-applicationforms.md`](./0079-export-pdf-groupe-applicationforms.md) |
 | **ADR 0080** | Centraliser les statuts HTTP | **Proposé** | [`0080-centraliser-statuts-http.md`](./0080-centraliser-statuts-http.md) |
 | **ADR 0081** | Permissions liées à l'assistante de DAE | **Proposé** | [`0081-permissions-assistante-dae.md`](./0081-permissions-assistante-dae.md) |
+| **ADR 0082** | Socle réutilisable de tests end-to-end avec Playwright | **Proposé** | [`0082-socle-tests-end-to-end-playwright.md`](./0082-socle-tests-end-to-end-playwright.md) |
 
 ---
 

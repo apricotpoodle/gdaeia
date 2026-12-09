@@ -1,0 +1,12 @@
+{
+  "name": "gdaetf2-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test --config=playwright.config.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
