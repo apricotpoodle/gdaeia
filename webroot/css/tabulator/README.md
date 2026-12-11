@@ -2,6 +2,10 @@
 
 Ce répertoire est dédié exclusivement aux surcharges graphiques et à la personnalisation visuelle de la librairie Tabulator.js pour l'ensemble de l'application.
 
+Pour porter le socle de grilles dans une autre application, consulter le
+[guide de réutilisation Tabulator](../../js/core/Tabulator/README.md), qui
+décrit aussi le thème Bootstrap 5 chargé par le layout.
+
 ## Fichiers
 * **custom-theme.css** : Centralise les styles transversaux partagés par toutes les grilles (messages de chargement, placeholders de vacuité, surcharges des en-têtes, etc.).
 

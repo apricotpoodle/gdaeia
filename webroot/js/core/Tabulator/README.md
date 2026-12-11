@@ -2,6 +2,76 @@
 
 Ce répertoire contient l'architecture front-end dédiée à la gestion des grilles de données (DataGrids) via la librairie Tabulator.js.
 
+## Réutiliser le socle dans une autre application
+
+Ce guide distingue les fonctions natives de Tabulator des conventions et
+composants ajoutés par GDAETF2. Pour un portage, partez des actifs du
+répertoire `webroot/assets/tabulator/` et sélectionnez les composants communs
+dont les dépendances peuvent être adaptées. Les fabriques de grilles métiers,
+les règles d'accès et les routes CakePHP doivent être redéfinies pour
+l'application cible.
+
+### Actifs Tabulator actuellement utilisés
+
+Le layout `templates/layout/default.php` charge actuellement :
+
+| Rôle | Fichier | Utilisation |
+| --- | --- | --- |
+| JavaScript fournisseur | `webroot/assets/tabulator/js/tabulator.min.js` | Version 6.2.0, chargée comme script global avant les modules de page. |
+| Feuille de style de base | `webroot/assets/tabulator/css/tabulator_bootstrap5.min.css` | Thème Tabulator adapté à Bootstrap 5. |
+| Surcharges du projet | `webroot/css/tabulator/custom-theme.css` | Ajustements visuels communs, documentés dans le [README du thème](../../../css/tabulator/README.md). |
+
+Une distribution ES module `webroot/assets/tabulator/js/tabulator_esm.min.js`
+est également présente. Le layout actuel utilise la distribution globale
+`tabulator.min.js` ; si le mode de chargement change dans l'application cible,
+adaptez les imports et ne chargez qu'une seule distribution. La feuille de
+style et les surcharges Bootstrap 5 sont à remplacer ou à adapter si la cible
+utilise un autre thème.
+
+Tabulator fournit le rendu des lignes et colonnes, les éditeurs, les
+événements, ainsi que ses modes natifs de pagination, tri et filtrage. Le mode
+`remote` envoie les changements au serveur ; il ne définit pas à lui seul la
+traduction vers un ORM ni le contrat de réponse de l'application.
+
+### Composants JavaScript réutilisables
+
+Les modules suivants forment le socle autour du moteur Tabulator :
+
+| Module | Responsabilité | Adaptation à prévoir |
+| --- | --- | --- |
+| `TabulatorBuilder.js` | Assemble la configuration commune et instancie la grille. | Remplacer les imports `ButtonFactory`, `FlashManager` et les conventions d'URL, d'actions et d'autorisations propres au projet. |
+| `TabulatorObserver.js` | Publie les événements de grille par sélecteur pour découpler la vue. | Le bus peut être repris si le modèle d'événements convient à la cible. |
+| `ColumnBuilder.js`, `ColumnsFactory.js`, `ColumnFilters.js` | Construisent les colonnes et filtres partagés. | Adapter les éditeurs, libellés et dépendances de chaque type de colonne. |
+| `ButtonBuilder.js`, `DropdownBuilder.js`, `ButtonFactory.js` | Génèrent les actions et menus intégrés aux grilles. | Adapter le HTML, les classes Bootstrap et Font Awesome, les routes et les autorisations. |
+| `TabulatorMutationClient.js`, `TabulatorCellEditHandler.js` | Mutualisent les mutations HTTP et l'édition d'une cellule. | Adapter le transport, la protection CSRF, le format JSON et les notifications (`FlashManager`). |
+
+La classe `TabulatorFactory.js` présente dans ce dépôt assemble des grilles
+GDAETF2. Elle importe notamment les colonnes des demandes, menus, utilisateurs
+et permissions, ainsi que leurs formatteurs. Ne la copiez pas telle quelle :
+créez une fabrique dans l'application cible et définissez-y ses propres
+colonnes et comportements.
+
+### Dépendances serveur et conventions du projet
+
+La pagination, le tri et le filtrage distants reposent sur le contrat entre le
+Builder JavaScript et `src/Service/DataGrid/TabulatorAdapter.php`. Cet
+adaptateur traduit les paramètres Tabulator en requête ORM CakePHP et formate
+la réponse paginée. Le mode distant de Tabulator est natif ; cet adaptateur,
+les endpoints JSON et leur contrat sont propres à GDAETF2. Dans une
+application non CakePHP, remplacez l'adaptateur par le traitement serveur
+équivalent. Dans une autre application CakePHP, vérifiez les champs,
+autorisations, filtres, tris et règles de pagination de chaque ressource.
+
+Le helper CakePHP `TabulatorHelper`, les routes `/{contrôleur}/{action}/{id}`,
+les règles `grid_rights`, les politiques d'accès, `FlashManager` et les
+fabriques de colonnes ou d'actions par domaine appartiennent également au
+projet. Ils ne sont pas fournis par Tabulator et doivent être reliés aux
+services, routes et règles d'accès de l'application cible.
+
+Pour les choix visuels, consultez le [README du thème CSS](../../../css/tabulator/README.md) ;
+pour le fonctionnement de l'adaptateur côté serveur, consultez le [README des
+services](../../../../src/Service/README.md).
+
 ## Principes (DRY & SOLID)
 Afin d'éviter la duplication de code (configuration Ajax, pagination distante, gestion des erreurs) dans chaque script de vue, nous utilisons des patrons de conception classiques :
 

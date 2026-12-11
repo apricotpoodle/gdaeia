@@ -112,6 +112,11 @@ TreeSelectJS sont servis depuis `webroot/assets/`. Le layout actuel charge
 encore Bootstrap 5.3.3 depuis un CDN ; cette dépendance fait l’objet d’une
 standardisation documentée dans les ADR du projet.
 
+Pour porter le socle de grilles vers une autre application, consulter le
+[guide de réutilisation Tabulator](webroot/js/core/Tabulator/README.md), qui
+distingue les fonctions natives de Tabulator des composants et conventions
+propres à GDAETF2.
+
 ## Documentation métier et architecture
 
 Les décisions structurantes sont documentées dans [`docs/adr/`](docs/adr/), en

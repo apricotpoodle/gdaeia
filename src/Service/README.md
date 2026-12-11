@@ -1,5 +1,8 @@
 # Services applicatifs
 
+Pour le contrat entre les grilles front-end et l'adaptateur CakePHP, consulter
+le [guide de réutilisation Tabulator](../../webroot/js/core/Tabulator/README.md).
+
 ## Présentation des erreurs de validation
 
 `ValidationErrorPresenter` transforme les erreurs d'une entité CakePHP en un résumé français et une liste complète d'entrées `{field, label, reason}`. Il reçoit l'entité et son nom de ressource ORM, sans connaître la requête HTTP ni le contrôleur.
