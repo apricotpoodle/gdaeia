@@ -86,6 +86,41 @@ class FieldAuthorizationsControllerTest extends TestCase
         $this->assertSame('Intitulé du poste', $payload['data'][0]['target_label']);
     }
 
+    public function testLeFiltreDeNiveauDAutorisationAcceptePlusieursValeurs(): void
+    {
+        $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);
+
+        $authorizations = $this->getTableLocator()->get('FieldAuthorizations');
+        $authorizations->updateAll(['access_level' => 'EDIT'], ['id' => 1]);
+        foreach (
+            [
+                ['target_type' => 'field', 'target' => 'department_id', 'access_level' => 'VIEW'],
+                ['target_type' => 'section', 'target' => 'job_section', 'access_level' => 'NONE'],
+            ] as $data
+        ) {
+            $authorizations->saveOrFail($authorizations->newEntity([
+                'role_id' => 1,
+                'resource' => 'Applicationforms',
+                ...$data,
+            ]));
+        }
+
+        $this->get('/api/field-authorizations.json?' . http_build_query([
+            'page' => 1,
+            'size' => 20,
+            'filters' => [
+                ['field' => 'access_level', 'type' => '=', 'value' => ['EDIT', 'NONE']],
+                ['field' => 'resource', 'type' => '=', 'value' => 'Applicationforms'],
+            ],
+            'sorters' => [['field' => 'id', 'dir' => 'asc']],
+        ]));
+
+        $this->assertResponseOk();
+        $payload = json_decode((string)$this->_response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame([1, 3], array_column($payload['data'], 'id'));
+        $this->assertSame(['EDIT', 'NONE'], array_column($payload['data'], 'access_level'));
+    }
+
     public function testLeFiltreDeCibleRechercheLesLibellesEtLesClesAvantLaPagination(): void
     {
         $this->session(['Auth' => new User(['id' => 1, 'issuperuser' => true, 'role_id' => 1])]);

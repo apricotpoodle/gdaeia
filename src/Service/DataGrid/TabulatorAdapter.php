@@ -66,8 +66,24 @@ class TabulatorAdapter
 
                 $dateRange = $this->dateRange($value);
 
+                if (!is_string($field)) {
+                    continue;
+                }
+
+                // Les listes de valeurs émises par le filtre multi-sélection
+                // deviennent un IN. Une liste vide ne pose aucune condition.
+                if (is_array($value) && array_is_list($value)) {
+                    if ($value === [] || array_filter($value, 'is_scalar') !== $value) {
+                        continue;
+                    }
+
+                    $ormField = $this->resolveOrmField($field, $mainAlias, $fieldMap);
+                    $query->where([$ormField . ' IN' => $value]);
+                    continue;
+                }
+
                 // On autorise les chaînes non vides OU les tableaux (pour le filtre Date Range)
-                if (is_string($field) && ($value !== '' || $dateRange !== null)) {
+                if ($value !== '' || $dateRange !== null) {
                     $ormField = $this->resolveOrmField($field, $mainAlias, $fieldMap);
 
                     // 🛡️ INTERCEPTION : Gestion spécifique du filtre "Date Range" (Plage de dates)
@@ -78,6 +94,11 @@ class TabulatorAdapter
                         $this->validateDateRange($dateRange);
                         $this->applyDateRangeCondition($query, $ormField, $dateRange);
                         continue; // On passe au filtre suivant
+                    }
+
+                    // Les autres tableaux ne font pas partie du contrat des filtres.
+                    if (is_array($value)) {
+                        continue;
                     }
 
                     $filterValue = $value;

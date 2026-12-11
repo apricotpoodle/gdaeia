@@ -73,11 +73,17 @@ export class ColumnsFactory {
         return new ColumnBuilder(field, title)
             .setSorter("string")
             .setHozAlign("left")
-            .setHeaderFilter("list", { values })
+            .setHeaderFilter(ColumnFilters.multiSelectEditor, { values })
+            .setHeaderFilterEmptyCheck((filterValues) => filterValues === ''
+                || filterValues === null
+                || filterValues === undefined
+                || (Array.isArray(filterValues) && filterValues.length === 0))
             .setOptions({
                 editable: true,
                 editor: "list",
                 editorParams: { values },
+                headerFilterFunc: (filterValues, cellValue) => Array.isArray(filterValues)
+                    && filterValues.some((value) => String(value) === String(cellValue)),
                 ...overrides,
             })
             .build();

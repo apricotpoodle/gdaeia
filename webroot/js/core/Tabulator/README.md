@@ -54,6 +54,15 @@ Lorsque `setRemotePagination()` est invoqué, le comportement passe en mode serv
 
 - Filtrage : Saisissez la valeur et appuyez sur `Entrée`. Tabulator transmettra un tableau `filters` contenant le champ, le type d'opérateur et la valeur à l'API CakePHP.
 
+Les colonnes créées avec `ColumnsFactory.select()` disposent d'un filtre
+d'en-tête multi-sélection. Le menu recherche dans les libellés des options,
+mais transmet leurs clés techniques à l'API. **Effacer** vide la sélection en
+cours ; **Appliquer** valide le filtre et **Annuler** restaure la sélection
+déjà appliquée. Plusieurs valeurs d'une même colonne sont combinées en `IN`
+(OU) par le `TabulatorAdapter`, tandis que les filtres de colonnes distinctes
+restent combinés en `ET`. Une sélection vide retire le filtre. L'éditeur de
+cellule de ces colonnes reste une liste à choix unique.
+
 La grille des menus conserve son affichage en arbre tout en utilisant le mode
 remote. Les lots sont paginés par branches racines afin que les descendants ne
 soient jamais séparés de leur parent. Un filtre correspondant à un descendant

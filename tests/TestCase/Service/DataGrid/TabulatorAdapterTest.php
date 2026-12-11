@@ -44,6 +44,50 @@ class TabulatorAdapterTest extends TestCase
         ], $whereCalls);
     }
 
+    public function testLaRequeteTraduitUneListeEnInEtCombineLesAutresFiltres(): void
+    {
+        $query = $this->queryForAlias('FieldAuthorizations');
+        $whereCalls = [];
+        $query->expects($this->exactly(2))->method('where')
+            ->willReturnCallback(function (array $conditions) use (&$whereCalls, $query): SelectQuery {
+                $whereCalls[] = $conditions;
+
+                return $query;
+            });
+        $request = new ServerRequest([
+            'query' => [
+                'filters' => [
+                    ['field' => 'access_level', 'type' => '=', 'value' => ['EDIT', 'NONE']],
+                    ['field' => 'resource', 'type' => '=', 'value' => 'Applicationforms'],
+                ],
+            ],
+        ]);
+
+        (new TabulatorAdapter())->adaptRequest(
+            $request,
+            $query,
+            ['access_level' => 'FieldAuthorizations.access_level'],
+        );
+
+        $this->assertSame([
+            ['FieldAuthorizations.access_level IN' => ['EDIT', 'NONE']],
+            ['FieldAuthorizations.resource =' => 'Applicationforms'],
+        ], $whereCalls);
+    }
+
+    public function testLaRequeteIgnoreUneListeVide(): void
+    {
+        $query = $this->queryForAlias('FieldAuthorizations');
+        $query->expects($this->never())->method('where');
+        $request = new ServerRequest([
+            'query' => [
+                'filters' => [['field' => 'access_level', 'type' => '=', 'value' => []]],
+            ],
+        ]);
+
+        (new TabulatorAdapter())->adaptRequest($request, $query);
+    }
+
     public function testLaRequeteUtiliseLeMappingDUnChampMetier(): void
     {
         $query = $this->queryForAlias('Applicationforms');
