@@ -12,7 +12,8 @@ les contrôles d’accès aux commentaires et aux utilisateurs. Les statuts
 décrivent le travail restant. Un audit des statuts et manifestes a été
 effectué le **9 décembre 2026**. Le socle du ticket 0044 a été clôturé et le
 ticket parent 0049 avec son workflow E2E ont été ajoutés le **9 décembre
-2026**.
+2026**. Le ticket parent 0050 et son sous-workflow notifications et erreurs
+ont été ajoutés le **11 décembre 2026**.
 
 ## Vue d'ensemble
 
@@ -37,8 +38,9 @@ et [0043 — Repenser l’IHM du paramétrage du workflow](0043-refondre-ihm-par
 [0045 — Restreindre la lecture des commentaires au périmètre du dossier](0045-restreindre-lecture-commentaires-perimetre.md),
 [0046 — Autoriser l’ajout de commentaires sur la ressource parent](0046-autoriser-ajout-commentaires-ressource-parent.md),
 [0047 — Limiter la suppression des utilisateurs au périmètre gérable](0047-limiter-suppression-utilisateurs-au-perimetre-gerable.md)
-[0048 — Interdire l’usurpation croisée des superadministrateurs](0048-interdire-usurpation-croisee-superadministrateurs.md) et
-[0049 — Organiser les scénarios E2E GDAE V3](0049-organiser-scenarios-e2e-gdae-v3.md)
+[0048 — Interdire l’usurpation croisée des superadministrateurs](0048-interdire-usurpation-croisee-superadministrateurs.md),
+[0049 — Organiser les scénarios E2E GDAE V3](0049-organiser-scenarios-e2e-gdae-v3.md) et
+[0050 — Créer le sous-workflow des notifications et erreurs](0050-creer-sous-workflow-notifications-erreurs.md)
 sont indépendants de ces totaux historiques et des workflows recensés.
 
 ## Travail restant sur le backlog racine
@@ -67,6 +69,7 @@ sont indépendants de ces totaux historiques et des workflows recensés.
 | [0047 — Suppression des utilisateurs gérables](0047-limiter-suppression-utilisateurs-au-perimetre-gerable.md) | À planifier | Appliquer la règle de gérabilité aux suppressions effectuées par un Admin local. |
 | [0048 — Usurpation sans cible superadministrateur](0048-interdire-usurpation-croisee-superadministrateurs.md) | À planifier | Refuser l’usurpation d’un autre compte superadministrateur, selon l’ADR 0040. |
 | [0049 — Organiser les scénarios E2E GDAE V3](0049-organiser-scenarios-e2e-gdae-v3.md) | À planifier | Suivre quinze parcours Playwright ordonnés, avec des données synthétiques et des blocages explicites pour les règles et circuits encore en attente. |
+| [0050 — Notifications et erreurs](0050-creer-sous-workflow-notifications-erreurs.md) | À planifier | Sécuriser le rendu des messages, unifier leur émission PHP/JavaScript et harmoniser l’enveloppe JSON des erreurs API dans un sous-workflow dédié. |
 
 ## Workflow E2E GDAE V3
 
@@ -97,6 +100,18 @@ respectivement, les tests d’archivage et les champs PDF.
 | [0013](e2e-gdae-v3/0013-verifier-notifications-mailpit.md) | Notifications immédiates et d’acceptation dans Mailpit | Bloqué |
 | [0014](e2e-gdae-v3/0014-exporter-pdf-selon-droits.md) | Export PDF selon les champs et droits définis | Bloqué |
 | [0015](e2e-gdae-v3/0015-verifier-clavier-et-disposition.md) | Clavier et disposition Chromium aux tailles convenues | Prêt |
+
+## Sous-workflow notifications et erreurs
+
+Le ticket parent [0050](0050-creer-sous-workflow-notifications-erreurs.md)
+organise les trois fiches de
+[`notifications-erreurs/`](notifications-erreurs/README.md). Le ticket 0013,
+[Mutualiser la présentation des erreurs de validation](0013-mutualiser-la-presentation-des-erreurs-validation.md),
+est terminé et reste la fondation du contrat de validation détaillé. Le
+manifeste distingue la dépendance entre les tickets 0001 et 0002 du ticket
+0003, qui peut avancer indépendamment. Exécuter
+`bin/cake backlog next notifications-erreurs` pour déterminer le prochain
+ticket exécutable.
 
 ## Séquence obligatoire GDAE V3
 

@@ -1,0 +1,29 @@
+{
+  "workflow": "notifications-erreurs",
+  "tickets": [
+    {
+      "id": "0001",
+      "path": "0001-afficher-messages-texte-par-defaut.md",
+      "status": "Prêt",
+      "dependsOn": [],
+      "functionalDependencies": [],
+      "blockedBy": []
+    },
+    {
+      "id": "0002",
+      "path": "0002-unifier-emission-notifications-php-js.md",
+      "status": "Prêt",
+      "dependsOn": ["0001"],
+      "functionalDependencies": [],
+      "blockedBy": []
+    },
+    {
+      "id": "0003",
+      "path": "0003-harmoniser-contrat-erreurs-api.md",
+      "status": "Prêt",
+      "dependsOn": [],
+      "functionalDependencies": ["0013"],
+      "blockedBy": []
+    }
+  ]
+}

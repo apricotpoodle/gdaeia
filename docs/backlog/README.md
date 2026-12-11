@@ -12,7 +12,8 @@ configuration métier ou la recette reste à effectuer par l'opérateur.
 
 La [synthèse exhaustive du backlog](SYNTHESE.md) recense les tickets racine et
 les sous-workflows `validation-applicationform`,
-`visibilite-manageabilite`, `gdae-v3-completion` et `e2e-gdae-v3`. Les
+`visibilite-manageabilite`, `gdae-v3-completion`, `e2e-gdae-v3` et
+`notifications-erreurs`. Les
 manifestes des sous-workflows sont leur source de vérité opérationnelle.
 
 ## Tickets actifs
@@ -31,6 +32,7 @@ manifestes des sous-workflows sont leur source de vérité opérationnelle.
 - [0047 — Limiter la suppression des utilisateurs au périmètre gérable](0047-limiter-suppression-utilisateurs-au-perimetre-gerable.md) — priorité haute ; appliquer la gérabilité à la suppression par un Admin local.
 - [0048 — Interdire l’usurpation croisée des superadministrateurs](0048-interdire-usurpation-croisee-superadministrateurs.md) — priorité moyenne ; refuser l’usurpation d’un compte superadministrateur.
 - [0049 — Organiser les scénarios E2E GDAE V3](0049-organiser-scenarios-e2e-gdae-v3.md) — priorité moyenne ; suivre les quinze parcours Playwright dans un sous-workflow dédié.
+- [0050 — Créer le sous-workflow des notifications et erreurs](0050-creer-sous-workflow-notifications-erreurs.md) — priorité haute ; sécuriser le rendu, unifier l’émission PHP/JavaScript et harmoniser les erreurs API.
 
 ## Tickets terminés
 
@@ -74,6 +76,18 @@ scénarios, leurs dépendances et leur avancement. Utiliser
 commande reste en lecture seule. Les parcours nécessitant les circuits,
 rôles ou rattachements exacts restent bloqués jusqu’à leur validation avec
 DAETF.
+
+## Notifications et erreurs
+
+Le [ticket parent 0050](0050-creer-sous-workflow-notifications-erreurs.md)
+organise les trois fiches du sous-workflow
+[`notifications-erreurs/`](notifications-erreurs/README.md). Son manifeste
+ordonne les tâches : affichage texte par défaut, émission commune PHP et
+JavaScript, puis contrat JSON des erreurs API. Le ticket 0003 s’appuie sur le
+[ticket 0013 terminé](0013-mutualiser-la-presentation-des-erreurs-validation.md)
+et reste indépendant des deux premières fiches. Utiliser
+`bin/cake backlog next notifications-erreurs` pour trouver le prochain ticket
+exécutable.
 
 ## Migration vers un gestionnaire de tickets
 
