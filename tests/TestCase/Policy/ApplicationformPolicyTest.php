@@ -209,6 +209,74 @@ class ApplicationformPolicyTest extends TestCase
         $this->assertFalse($this->policy->canDuplicate($foreign, $applicationform));
     }
 
+    /** Vérifie que l'assistante désignée reste éligible pour modifier une demande. */
+    public function testUneAssistanteDoitResterEligiblePourModifierUneDemandeAssignee(): void
+    {
+        $connection = ConnectionManager::get('test');
+        $now = date('Y-m-d H:i:s');
+        $connection->insert('roles', [
+            'id' => User::ROLE_DEMANDEUR,
+            'base' => 0,
+            'code' => 'demandeur-test',
+            'name' => 'Demandeur de test',
+            'sort' => 'Demandeur de test',
+            'deleted' => null,
+            'created' => $now,
+            'modified' => $now,
+        ]);
+        $connection->insert('users', [
+            'id' => 3,
+            'username' => 'assistante-designee',
+            'email' => 'assistante-designee@example.test',
+            'password' => 'mot-de-passe-de-test',
+            'firstname' => 'Assistante',
+            'lastname' => 'Test',
+            'issuperuser' => 0,
+            'role_id' => User::ROLE_DEMANDEUR,
+            'deleted' => null,
+            'created' => $now,
+            'modified' => $now,
+        ]);
+
+        $policy = new ApplicationformPolicy(new PermissionResolver([
+            PermissionResolver::READ_AS_ASSISTANT => [PermissionResolver::SCOPE_UNSCOPED],
+            PermissionResolver::UPDATE_AS_ASSISTANT => [PermissionResolver::SCOPE_UNSCOPED],
+        ]));
+        $assistant = $this->identity(new User([
+            'id' => 3,
+            'role_id' => User::ROLE_DEMANDEUR,
+        ]));
+        $applicationform = new Applicationform([
+            'id' => 999999,
+            'user_id' => 1,
+            'assistant_id' => 3,
+            'department_id' => 1,
+        ]);
+
+        $this->assertFalse($policy->canEdit($assistant, $applicationform));
+
+        $connection->insert('user_departments', [
+            'user_id' => 3,
+            'department_id' => 1,
+            'created' => $now,
+            'modified' => $now,
+        ]);
+
+        $this->assertTrue($policy->canEdit($assistant, $applicationform));
+    }
+
+    /** Vérifie que le sélecteur d'assistante suit les droits de modification. */
+    public function testLaSelectionDesAssistantesEstRefuseeSansAccesEtAutoriseeAuSuperAdministrateur(): void
+    {
+        $applicationform = new Applicationform(['id' => 999998]);
+
+        $this->assertFalse($this->policy->canSelectAssistant($this->identity([]), $applicationform));
+        $this->assertTrue($this->policy->canSelectAssistant(
+            $this->identity(new User(['id' => 1, 'issuperuser' => true])),
+            $applicationform,
+        ));
+    }
+
     public function testLesRequetesDePerimetreEtDeWorkflowSontEvaluees(): void
     {
         $visible = new Applicationform(['id' => 1001, 'user_id' => 10, 'department_id' => 1]);
